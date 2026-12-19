@@ -4,6 +4,14 @@
   "description": "Agent 模式工作室：创建可持久保存的 Agent 模式，并自由开关工具以节省上下文。",
   "license": "MIT",
   "author": "liushiye",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/2389006038/dsh-mode-studio.git"
+  },
+  "homepage": "https://github.com/2389006038/dsh-mode-studio#readme",
+  "bugs": {
+    "url": "https://github.com/2389006038/dsh-mode-studio/issues"
+  },
   "keywords": [
     "deepseek-harness",
     "dsh",

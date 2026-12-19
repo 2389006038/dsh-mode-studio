@@ -101,10 +101,10 @@ node tests/client-static.test.mjs
 
 ### 安装
 
-通过 DSH CLI 从 GitHub 源码安装（将 `<owner>/<repo>` 替换为实际仓库地址）：
+通过 DSH CLI 从 GitHub 源码安装：
 
 ```powershell
-dsh plugin --profile web add github:<owner>/<repo>
+dsh plugin --profile web add github:2389006038/dsh-mode-studio
 ```
 
 也可以在 DSH 的插件管理中把本仓库克隆后的目录作为本地 bundle 安装。安装后无需额外配置，打开「插件」→「Agent 模式工作室」即可使用。
