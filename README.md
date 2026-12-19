@@ -107,7 +107,7 @@ node tests/client-static.test.mjs
 dsh plugin --profile web add github:2389006038/dsh-mode-studio
 ```
 
-也可以在 DSH 的插件管理中把本仓库克隆后的目录作为本地 bundle 安装。安装后无需额外配置，打开「插件」→「Agent 模式工作室」即可使用。
+也可以下载 [v1.0.0 tgz bundle](https://github.com/2389006038/dsh-mode-studio/releases/download/v1.0.0/dsh-mode-studio-1.0.0.tgz)，解压后在 DSH 的插件管理中作为本地 bundle 安装；或把本仓库克隆后的目录直接作为本地 bundle 安装。安装后无需额外配置，打开「插件」→「Agent 模式工作室」即可使用。
 
 ### 兼容与运行要求
 
