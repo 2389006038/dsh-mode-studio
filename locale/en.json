@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Agent mode studio",
+    "description": "Create your own persistent Agent modes and choose exactly which tools each mode can use. Open this bundle's page under Plugins and select Agent mode studio to add, edit, or delete modes. Disabled built-in and globally registered Host tools are left out of the mode's tool schemas and guidance, saving context; the remaining persona, workspace instructions, time context, and compaction stay available. New modes appear in the existing Agent mode picker. Changes apply to new or newly switched sessions, while running sessions keep the revision they started with. Tools that other plugins inject directly into an Agent are outside the mode's tool list."
+  }
+}

@@ -1,0 +1,3 @@
+- insert:
+    - id: mode-studio
+      name: '@local/dsh-mode-studio'

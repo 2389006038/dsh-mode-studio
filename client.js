@@ -1,0 +1,1020 @@
+window.__ModuleLoader__.load({
+  id: '@local/dsh-mode-studio',
+  factory(require) {
+    const React = require('react')
+    const h = React.createElement
+    const { useEffect, useId, useMemo, useRef, useState } = React
+
+    const PACKAGE_NAME = '@local/dsh-mode-studio'
+    const API_PATH = '/api/modeStudio'
+    const LOCALE_NS = 'modeStudio'
+
+    const zh = {
+      summary: '创建可持久保存的 Agent 模式，并精确选择每个模式可用的工具。',
+      heading: 'Agent 模式工作室',
+      intro: '为不同类型的任务创建专属 Agent 模式。关闭的工具不会出现在该模式的工具列表与工具指引中，让精简模式占用更少上下文。',
+      newMode: '新建模式',
+      loading: '正在读取模式…',
+      loadFailed: '无法读取 Agent 模式',
+      retry: '重试',
+      emptyTitle: '还没有自定义模式',
+      emptyBody: '创建一个模式，只勾选它需要的工具。保存后，它会出现在 Agent 模式选择器中。',
+      emptyAction: '创建第一个模式',
+      toolsEnabled: '已启用 {selected} / {total} 个工具',
+      edit: '编辑',
+      delete: '删除',
+      deleteTitle: '删除模式“{name}”？',
+      deleteBody: '正在使用该模式的会话会保留当前版本直到结束；之后新建的会话将不再看到它。保存的模式定义会被移除。',
+      cancel: '取消',
+      dismiss: '关闭',
+      confirmDelete: '删除模式',
+      deleting: '正在删除…',
+      createdNotice: '已创建模式“{name}”。现在可在 Agent 模式选择器中使用。',
+      updatedNotice: '已更新模式“{name}”。新建或重新选择该模式的会话会使用新的工具组合。',
+      deletedNotice: '已删除模式“{name}”。',
+      defaultResetNotice: '原默认模式“{from}”已不可用，已自动切换到“{to}”。',
+      editorCreateTitle: '新建 Agent 模式',
+      editorEditTitle: '编辑 Agent 模式',
+      editorIntro: '只向模型提供你勾选的工具。为某一种工作定制指令与工具集，保存后会立即出现在模式选择器中。',
+      backToList: '返回模式列表',
+      nameLabel: '名称（必填）',
+      namePlaceholder: '例如：只读研究',
+      nameHint: '最多 60 个字符，显示在 Agent 模式选择器中。保存时会自动生成唯一 ID。',
+      nameHintEdit: '最多 60 个字符，显示在 Agent 模式选择器中。模式 ID：{id}',
+      descriptionLabel: '描述（可选）',
+      descriptionPlaceholder: '这个模式适合做什么？',
+      descriptionHint: '最多 240 个字符，显示在模式名称下方。',
+      instructionsLabel: '模式指令（可选）',
+      instructionsPlaceholder: '添加这个模式的专属系统指令；留空则使用默认的编程 Agent 角色。',
+      instructionsHint: '最多 4000 个字符。请勿在这里使用双花括号模板变量。',
+      toolsLabel: '工具',
+      toolsHelp: '被关闭的工具不会向模型声明；某组工具全部关闭时，对应的功能包也不会加载。其他插件直接注入给 Agent 的工具（例如启用 Computer Use 时的 cua_run_code）不受此列表控制。',
+      recommended: '恢复推荐',
+      selectAll: '全选',
+      clearAll: '清空',
+      selectedCounter: '已选择 {selected} / {total}',
+      saveCreate: '创建模式',
+      saveEdit: '保存更改',
+      saving: '正在保存…',
+      requiredName: '请输入模式名称。',
+      instructionsBraces: '模式指令中不能包含双花括号（{{…}}），请移除后重试。',
+      genericError: '操作失败，请稍后重试。',
+      discardConfirm: '放弃尚未保存的更改？',
+      'error.network': '无法连接到宿主服务，请确认 DSH 正在运行后重试。',
+      'error.unreadable_response': '宿主返回了无法解析的响应，请重试。',
+      'error.name_required': '请输入模式名称。',
+      'error.name_too_long': '模式名称最多 60 个字符。',
+      'error.description_too_long': '描述最多 240 个字符。',
+      'error.instructions_too_long': '模式指令最多 4000 个字符。',
+      'error.instructions_template_syntax': '模式指令中不能包含双花括号（{{…}}），请移除后重试。',
+      'error.tools_required': '工具列表无效，请刷新后重试。',
+      'error.invalid_tool': '所选工具无效，请刷新后重试。',
+      'error.unknown_tool': '所选工具当前不可用，请刷新后重试。',
+      'error.duplicate_name': '已有同名模式，请换一个名称。',
+      'error.not_found': '该模式已不存在，请刷新列表。',
+      'error.preset_failed': '模式激活失败：{message}',
+      'error.id_generation_failed': '无法生成唯一模式 ID，请重试。',
+      'error.invalid_json': '请求格式无效，请重试。',
+      'error.operation_failed': '操作失败，请稍后重试。',
+      activationFailed: '模式激活失败：{message}',
+      runtimeInspectFailed: '无法读取该模式的工具列表：{message}',
+      storedWarning: '读取已保存的模式时出现提示：{message}',
+      footer: '模式保存在插件本地的 modes.json 文件中，DSH 重启后会自动重新载入。修改只影响之后新建或切换模式的会话；已经运行的会话保留开始时的版本。',
+      hostToolFallback: '由宿主或其他插件注册的工具。',
+      'group.files.title': '文件',
+      'group.files.desc': '读取、创建、编辑和批量修改工作区文件。',
+      'group.search.title': '搜索',
+      'group.search.desc': '按路径或内容定位代码和文件。',
+      'group.shell.title': '终端',
+      'group.shell.desc': '运行命令并按需启动后台任务；Windows 使用 pwsh，其他平台使用 bash。',
+      'group.jobs.title': '后台任务',
+      'group.jobs.desc': '读取、列出和停止由命令启动的后台任务。',
+      'group.web.title': '网络',
+      'group.web.desc': '搜索网络并抓取网页内容。',
+      'group.planning.title': '规划与目标',
+      'group.planning.desc': '维护任务清单和可持久化的长任务目标。',
+      'group.interaction.title': '对话与交付',
+      'group.interaction.desc': '向用户确认选择，并声明最终交付的文件。',
+      'group.schedule.title': '定时任务',
+      'group.schedule.desc': '创建和管理在指定时间运行的提醒或任务。',
+      'group.skills.title': '技能',
+      'group.skills.desc': '发现并加载工作区或用户技能。',
+      'group.delegation.title': '子代理与工作流',
+      'group.delegation.desc': '把独立工作委派给子代理，或编排多代理工作流。只需要其中一个工具时也可以只勾选它，其余工具会被隐藏。',
+      'group.developer.title': '开发与插件',
+      'group.developer.desc': '检查 DSH 运行时 API，管理已安装的插件。',
+      'group.host.title': '宿主与其他插件',
+      'group.host.desc': '由宿主或其他插件全局注册的工具。未勾选的扩展工具同样会从这个模式中隐藏。',
+      'group.host.count': '已选择 {selected} / {total}',
+      'tool.read.label': '读取文件',
+      'tool.read.hint': '按行读取工作区中的文本文件。',
+      'tool.read_image.label': '读取图片',
+      'tool.read_image.hint': '让模型查看 PNG、JPEG、WebP 或 GIF 图片。',
+      'tool.write.label': '写入文件',
+      'tool.write.hint': '创建或整体覆盖文本文件。',
+      'tool.edit.label': '精确编辑',
+      'tool.edit.hint': '通过字面替换修改已有文件。',
+      'tool.apply_patch.label': '应用补丁',
+      'tool.apply_patch.hint': '在一次调用中添加、更新、删除或移动多个文件。',
+      'tool.glob.label': '查找文件',
+      'tool.glob.hint': '按路径模式查找工作区文件。',
+      'tool.grep.label': '搜索内容',
+      'tool.grep.hint': '用正则表达式搜索文件内容。',
+      'tool.pwsh.label': '运行 PowerShell',
+      'tool.pwsh.hint': '执行 PowerShell 命令，并可启动后台任务。',
+      'tool.bash.label': '运行 Shell 命令',
+      'tool.bash.hint': '执行 Bash 命令，并可启动后台任务。',
+      'tool.job_output.label': '读取任务输出',
+      'tool.job_output.hint': '读取后台任务的输出或等待它完成。',
+      'tool.job_list.label': '列出后台任务',
+      'tool.job_list.hint': '查看当前 Agent 的后台任务及状态。',
+      'tool.job_kill.label': '终止后台任务',
+      'tool.job_kill.hint': '请求取消一个正在运行的后台任务。',
+      'tool.web_search.label': '搜索网络',
+      'tool.web_search.hint': '搜索当前信息并返回来源链接。',
+      'tool.web_fetch.label': '抓取网页',
+      'tool.web_fetch.hint': '读取指定网址的正文内容。',
+      'tool.todo_write.label': '更新任务清单',
+      'tool.todo_write.hint': '创建或更新当前会话的待办事项列表。',
+      'tool.get_goal.label': '读取目标',
+      'tool.get_goal.hint': '读取当前会话的持久化目标及修订号。',
+      'tool.create_goal.label': '创建目标',
+      'tool.create_goal.hint': '根据用户的明确请求创建长任务目标。',
+      'tool.update_goal.label': '更新目标',
+      'tool.update_goal.hint': '编辑、暂停、恢复或完成当前目标。',
+      'tool.ask_user_question.label': '向用户提问',
+      'tool.ask_user_question.hint': '在需要用户决定时询问选择题或补充信息。',
+      'tool.present.label': '交付文件',
+      'tool.present.hint': '把已生成的最终文件声明为可交付成果。',
+      'tool.schedule_create.label': '创建定时任务',
+      'tool.schedule_create.hint': '按一次性或重复的时间规则安排消息。',
+      'tool.schedule_list.label': '列出定时任务',
+      'tool.schedule_list.hint': '查看当前 DSH 中的定时任务。',
+      'tool.schedule_view.label': '查看定时任务',
+      'tool.schedule_view.hint': '读取一个定时任务的完整设置。',
+      'tool.schedule_edit.label': '修改定时任务',
+      'tool.schedule_edit.hint': '更新、暂停、恢复或删除定时任务。',
+      'tool.skill.label': '加载技能',
+      'tool.skill.hint': '从会话技能目录中加载完整技能说明。',
+      'tool.subagent.label': '启动子代理',
+      'tool.subagent.hint': '把独立工作交给拥有独立上下文的新子代理。',
+      'tool.subagent_fork.label': '分叉上下文子代理',
+      'tool.subagent_fork.hint': '让子代理继承当前对话的已完成内容再继续工作。',
+      'tool.list_subagent_models.label': '查看子代理模型',
+      'tool.list_subagent_models.hint': '查看允许子代理使用的模型与分析强度。',
+      'tool.send_message.label': '给代理发消息',
+      'tool.send_message.hint': '向同一代理树中的其他代理发送消息。',
+      'tool.list_agents.label': '列出代理树',
+      'tool.list_agents.hint': '查看当前代理树及每个代理的状态。',
+      'tool.wait_agent.label': '等待代理消息',
+      'tool.wait_agent.hint': '等待子代理完成通知或发来的消息。',
+      'tool.interrupt_agent.label': '中断子代理',
+      'tool.interrupt_agent.hint': '停止一个子代理当前正在执行的回合。',
+      'tool.workflow.label': '运行工作流',
+      'tool.workflow.hint': '用 JavaScript 编排大量子代理任务。',
+      'tool.cordis_inspect.label': '检查运行时 API',
+      'tool.cordis_inspect.hint': '只读查询 DSH 的 Host、Client、配置与工具契约。',
+      'tool.plugin_manager.label': '管理插件',
+      'tool.plugin_manager.hint': '安装、启用、停用或移除当前配置的插件包。',
+    }
+
+    const en = {
+      summary: 'Create persistent Agent modes and choose exactly which tools each mode can use.',
+      heading: 'Agent mode studio',
+      intro: 'Build focused Agent modes for different kinds of work. Tools you turn off are left out of that mode\'s tool list and tool guidance, so lean modes use less context.',
+      newMode: 'New mode',
+      loading: 'Loading modes…',
+      loadFailed: 'Could not load Agent modes',
+      retry: 'Retry',
+      emptyTitle: 'No custom modes yet',
+      emptyBody: 'Create a mode and select only the tools it needs. Once saved, it appears in the Agent mode picker.',
+      emptyAction: 'Create your first mode',
+      toolsEnabled: '{selected} of {total} tools enabled',
+      edit: 'Edit',
+      delete: 'Delete',
+      deleteTitle: 'Delete mode “{name}”?',
+      deleteBody: 'Sessions already using this mode keep their current revision until they end. New sessions will no longer see it. The saved definition is removed.',
+      cancel: 'Cancel',
+      dismiss: 'Dismiss',
+      confirmDelete: 'Delete mode',
+      deleting: 'Deleting…',
+      createdNotice: 'Mode “{name}” was created. It is now available in the Agent mode picker.',
+      updatedNotice: 'Mode “{name}” was updated. New sessions and newly selected blank sessions use the new tool selection.',
+      deletedNotice: 'Mode “{name}” was deleted.',
+      defaultResetNotice: 'The previous default mode “{from}” was unavailable, so the default was switched to “{to}”.',
+      editorCreateTitle: 'New Agent mode',
+      editorEditTitle: 'Edit Agent mode',
+      editorIntro: 'The model receives only the tools you select. Tailor the instructions and toolset to one kind of work; after saving, the mode is immediately available in the mode picker.',
+      backToList: 'Back to modes',
+      nameLabel: 'Name (required)',
+      namePlaceholder: 'e.g. Read-only research',
+      nameHint: 'Up to 60 characters. Shown in the Agent mode picker. A unique ID is generated when you save.',
+      nameHintEdit: 'Up to 60 characters. Shown in the Agent mode picker. Mode ID: {id}',
+      descriptionLabel: 'Description (optional)',
+      descriptionPlaceholder: 'What is this mode for?',
+      descriptionHint: 'Up to 240 characters. Shown below the mode name.',
+      instructionsLabel: 'Mode instructions (optional)',
+      instructionsPlaceholder: 'Add system instructions for this mode. Leave empty to use the default coding-agent persona.',
+      instructionsHint: 'Up to 4000 characters. Do not use double-brace template variables here.',
+      toolsLabel: 'Tools',
+      toolsHelp: 'Disabled tools are not declared to the model. When every tool in a pack is off, that pack is not loaded at all. Tools another plugin injects directly into an Agent, such as cua_run_code with Computer Use enabled, are outside this list\'s control.',
+      recommended: 'Use recommended',
+      selectAll: 'Select all',
+      clearAll: 'Clear',
+      selectedCounter: '{selected} of {total} selected',
+      saveCreate: 'Create mode',
+      saveEdit: 'Save changes',
+      saving: 'Saving…',
+      requiredName: 'Please enter a mode name.',
+      instructionsBraces: 'Mode instructions cannot contain double braces ({{…}}). Remove them and try again.',
+      genericError: 'Something went wrong. Please try again.',
+      discardConfirm: 'Discard unsaved changes?',
+      'error.network': 'Could not reach the Host service. Check that DSH is running and try again.',
+      'error.unreadable_response': 'The Host returned an unreadable response. Please try again.',
+      'error.name_required': 'Please enter a mode name.',
+      'error.name_too_long': 'Mode names can be at most 60 characters.',
+      'error.description_too_long': 'Descriptions can be at most 240 characters.',
+      'error.instructions_too_long': 'Instructions can be at most 4000 characters.',
+      'error.instructions_template_syntax': 'Mode instructions cannot contain double braces ({{…}}). Remove them and try again.',
+      'error.tools_required': 'The tool list is invalid. Refresh and try again.',
+      'error.invalid_tool': 'A selected tool is invalid. Refresh and try again.',
+      'error.unknown_tool': 'A selected tool is not available right now. Refresh and try again.',
+      'error.duplicate_name': 'An Agent mode with this name already exists. Choose another name.',
+      'error.not_found': 'That Agent mode no longer exists. Refresh the list.',
+      'error.preset_failed': 'The mode could not be activated: {message}',
+      'error.id_generation_failed': 'Could not generate a unique mode id. Please try again.',
+      'error.invalid_json': 'The request was not valid. Please try again.',
+      'error.operation_failed': 'Something went wrong. Please try again.',
+      activationFailed: 'The mode failed to activate: {message}',
+      runtimeInspectFailed: 'Could not read this mode\'s tool list: {message}',
+      storedWarning: 'Saved data warning: {message}',
+      footer: 'Modes are stored in the plugin\'s local modes.json file and reload automatically when DSH restarts. Edits affect sessions created or switched afterward; sessions already running keep the revision they started with.',
+      hostToolFallback: 'A tool registered by the Host or another plugin.',
+      'group.files.title': 'Files',
+      'group.files.desc': 'Read, create, edit, and patch workspace files.',
+      'group.search.title': 'Search',
+      'group.search.desc': 'Find code and files by path or content.',
+      'group.shell.title': 'Terminal',
+      'group.shell.desc': 'Run commands and start background jobs when needed. Windows uses pwsh; other platforms use bash.',
+      'group.jobs.title': 'Background jobs',
+      'group.jobs.desc': 'Read, list, and stop background jobs started by commands.',
+      'group.web.title': 'Web',
+      'group.web.desc': 'Search the web and fetch page content.',
+      'group.planning.title': 'Planning and goals',
+      'group.planning.desc': 'Maintain a task list and a durable goal for long-running work.',
+      'group.interaction.title': 'Interaction and delivery',
+      'group.interaction.desc': 'Ask the user to choose or confirm, and declare final files as deliverables.',
+      'group.schedule.title': 'Scheduled tasks',
+      'group.schedule.desc': 'Create and manage reminders or tasks that run at chosen times.',
+      'group.skills.title': 'Skills',
+      'group.skills.desc': 'Discover and load workspace or user skills.',
+      'group.delegation.title': 'Subagents and workflows',
+      'group.delegation.desc': 'Delegate independent work to subagents or orchestrate multi-agent workflows. You can select a single tool; the rest of the pack is hidden.',
+      'group.developer.title': 'Development and plugins',
+      'group.developer.desc': 'Inspect DSH runtime APIs and manage installed plugins.',
+      'group.host.title': 'Host and other plugins',
+      'group.host.desc': 'Tools registered globally by the Host or other plugins. Unchecked extras are hidden from this mode too.',
+      'group.host.count': '{selected} of {total} selected',
+      'tool.read.label': 'Read files',
+      'tool.read.hint': 'Read workspace text files with line numbers.',
+      'tool.read_image.label': 'Read images',
+      'tool.read_image.hint': 'Let the model view PNG, JPEG, WebP, or GIF images.',
+      'tool.write.label': 'Write files',
+      'tool.write.hint': 'Create or fully replace a text file.',
+      'tool.edit.label': 'Edit files',
+      'tool.edit.hint': 'Change an existing file with a literal replacement.',
+      'tool.apply_patch.label': 'Apply patches',
+      'tool.apply_patch.hint': 'Add, update, delete, or move several files in one call.',
+      'tool.glob.label': 'Find files',
+      'tool.glob.hint': 'Find workspace files by path pattern.',
+      'tool.grep.label': 'Search contents',
+      'tool.grep.hint': 'Search file contents with a regular expression.',
+      'tool.pwsh.label': 'Run PowerShell',
+      'tool.pwsh.hint': 'Run PowerShell commands, optionally in the background.',
+      'tool.bash.label': 'Run shell commands',
+      'tool.bash.hint': 'Run Bash commands, optionally in the background.',
+      'tool.job_output.label': 'Read job output',
+      'tool.job_output.hint': 'Read output from a background job or wait for it to finish.',
+      'tool.job_list.label': 'List background jobs',
+      'tool.job_list.hint': 'See this Agent\'s background jobs and their status.',
+      'tool.job_kill.label': 'Stop background jobs',
+      'tool.job_kill.hint': 'Request cancellation of a running background job.',
+      'tool.web_search.label': 'Search the web',
+      'tool.web_search.hint': 'Search for current information and return source links.',
+      'tool.web_fetch.label': 'Fetch web pages',
+      'tool.web_fetch.hint': 'Read the main text of a specific URL.',
+      'tool.todo_write.label': 'Update todo list',
+      'tool.todo_write.hint': 'Create or update the todo list for this session.',
+      'tool.get_goal.label': 'Read goal',
+      'tool.get_goal.hint': 'Read this session\'s persistent goal and revision.',
+      'tool.create_goal.label': 'Create goal',
+      'tool.create_goal.hint': 'Infer and create a long-running goal from a direct human request.',
+      'tool.update_goal.label': 'Update goal',
+      'tool.update_goal.hint': 'Edit, pause, resume, or complete the current goal.',
+      'tool.ask_user_question.label': 'Ask the user',
+      'tool.ask_user_question.hint': 'Ask for a choice or missing information when a user decision is needed.',
+      'tool.present.label': 'Present files',
+      'tool.present.hint': 'Declare finished files as deliverables the user can open.',
+      'tool.schedule_create.label': 'Create scheduled task',
+      'tool.schedule_create.hint': 'Schedule a message with a one-time or repeating rule.',
+      'tool.schedule_list.label': 'List scheduled tasks',
+      'tool.schedule_list.hint': 'See scheduled tasks in this DSH installation.',
+      'tool.schedule_view.label': 'View scheduled task',
+      'tool.schedule_view.hint': 'Read all settings of one scheduled task.',
+      'tool.schedule_edit.label': 'Edit scheduled task',
+      'tool.schedule_edit.hint': 'Update, pause, resume, or delete a scheduled task.',
+      'tool.skill.label': 'Load skills',
+      'tool.skill.hint': 'Load the full instructions of a skill from the session catalog.',
+      'tool.subagent.label': 'Start a subagent',
+      'tool.subagent.hint': 'Delegate independent work to a fresh child with its own context.',
+      'tool.subagent_fork.label': 'Fork-context subagent',
+      'tool.subagent_fork.hint': 'Give a child the completed conversation so far and let it continue independently.',
+      'tool.list_subagent_models.label': 'List subagent models',
+      'tool.list_subagent_models.hint': 'See which models and reasoning efforts children may use.',
+      'tool.send_message.label': 'Message an agent',
+      'tool.send_message.hint': 'Send a message to another agent in the same tree.',
+      'tool.list_agents.label': 'List agent tree',
+      'tool.list_agents.hint': 'See the current agent tree and each agent\'s status.',
+      'tool.wait_agent.label': 'Wait for agent input',
+      'tool.wait_agent.hint': 'Wait for a child completion notice or message.',
+      'tool.interrupt_agent.label': 'Interrupt a subagent',
+      'tool.interrupt_agent.hint': 'Stop a child\'s current turn while keeping the child available.',
+      'tool.workflow.label': 'Run a workflow',
+      'tool.workflow.hint': 'Orchestrate many subagent tasks from a JavaScript script.',
+      'tool.cordis_inspect.label': 'Inspect runtime APIs',
+      'tool.cordis_inspect.hint': 'Read Host, Client, config, and tool contracts from the running Harness.',
+      'tool.plugin_manager.label': 'Manage plugins',
+      'tool.plugin_manager.hint': 'Install, enable, disable, or remove bundles in this profile.',
+    }
+
+    const CSS = [
+      '.dms-root { box-sizing: border-box; width: 100%; min-width: 0; color: var(--dsw-alias-label-primary); font-size: 14px; line-height: 1.5; }',
+      '.dms-root *, .dms-root *::before, .dms-root *::after { box-sizing: border-box; }',
+      '.dms-root code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }',
+      '.dms-stack { display: flex; flex-direction: column; gap: 16px; min-width: 0; }',
+      '.dms-summary { margin: 0; color: var(--dsw-alias-label-secondary); font-size: 13px; line-height: 1.5; }',
+      '.dms-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }',
+      '.dms-header-copy { min-width: 0; flex: 1 1 320px; }',
+      '.dms-title { margin: 0 0 6px; font-size: 20px; line-height: 1.3; font-weight: 650; letter-spacing: -0.01em; }',
+      '.dms-intro { margin: 0; max-width: 76ch; color: var(--dsw-alias-label-secondary); font-size: 13.5px; }',
+      '.dms-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 32px; padding: 0 12px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 8px; background: transparent; color: var(--dsw-alias-label-primary); font: inherit; font-size: 13px; font-weight: 500; line-height: 1.2; cursor: pointer; white-space: nowrap; transition: background .12s ease, border-color .12s ease, opacity .12s ease; }',
+      '.dms-btn:hover:not(:disabled) { background: var(--dsw-alias-bg-layer-2); border-color: var(--dsw-alias-border-l2); }',
+      '.dms-btn:focus-visible, .dms-input:focus-visible, .dms-checkbox:focus-visible, .dms-back:focus-visible, .dms-linkbtn:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 2px; }',
+      '.dms-btn:disabled { opacity: .55; cursor: default; }',
+      '.dms-btn-primary { border-color: var(--dsw-alias-brand-primary); background: color-mix(in srgb, var(--dsw-alias-brand-primary) 13%, var(--dsw-alias-bg-layer-1)); color: var(--dsw-alias-label-primary); font-weight: 600; }',
+      '.dms-btn-primary:hover:not(:disabled) { background: color-mix(in srgb, var(--dsw-alias-brand-primary) 21%, var(--dsw-alias-bg-layer-1)); border-color: var(--dsw-alias-brand-primary); }',
+      '.dms-btn-danger { color: var(--dsw-alias-state-error-primary); border-color: color-mix(in srgb, var(--dsw-alias-state-error-primary) 42%, var(--dsw-alias-border-l1)); }',
+      '.dms-btn-danger:hover:not(:disabled) { background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 11%, var(--dsw-alias-bg-layer-1)); border-color: var(--dsw-alias-state-error-primary); }',
+      '.dms-btn svg { flex: none; }',
+      '.dms-back { display: inline-flex; align-items: center; gap: 4px; align-self: flex-start; padding: 2px 0; border: 0; border-radius: 5px; background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; font-size: 13px; cursor: pointer; }',
+      '.dms-back:hover:not(:disabled) { color: var(--dsw-alias-label-primary); }',
+      '.dms-back:disabled { opacity: .5; cursor: default; }',
+      '.dms-card { border: 1px solid var(--dsw-alias-border-l1); border-radius: 12px; background: var(--dsw-alias-bg-layer-1); padding: 16px; min-width: 0; }',
+      '.dms-modes { display: flex; flex-direction: column; gap: 12px; }',
+      '.dms-mode:hover { border-color: var(--dsw-alias-border-l2); }',
+      '.dms-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; flex-wrap: wrap; }',
+      '.dms-card-title { margin: 0; font-size: 16px; line-height: 1.4; font-weight: 650; overflow-wrap: anywhere; }',
+      '.dms-id { display: inline-block; padding: 1px 6px; border-radius: 6px; background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-secondary); font-size: 11.5px; line-height: 1.6; overflow-wrap: anywhere; }',
+      '.dms-card-desc { margin: 6px 0 0; color: var(--dsw-alias-label-secondary); font-size: 13px; overflow-wrap: anywhere; }',
+      '.dms-meta { color: var(--dsw-alias-label-secondary); font-size: 12.5px; }',
+      '.dms-toolrow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 12px; }',
+      '.dms-chip { padding: 1px 6px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 6px; background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary); font-size: 11.5px; line-height: 1.6; }',
+      '.dms-chip-more { border-style: dashed; color: var(--dsw-alias-label-secondary); background: transparent; }',
+      '.dms-card-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }',
+      '.dms-state { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 128px; padding: 22px 16px; text-align: center; }',
+      '.dms-state-title { margin: 0; font-size: 15px; font-weight: 650; }',
+      '.dms-state-body { margin: 0 0 6px; max-width: 56ch; color: var(--dsw-alias-label-secondary); font-size: 13px; }',
+      '.dms-notice { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 10px 12px; border: 1px solid; border-radius: 10px; font-size: 13px; overflow-wrap: anywhere; }',
+      '.dms-notice-success { border-color: color-mix(in srgb, var(--dsw-alias-state-success-primary) 45%, var(--dsw-alias-border-l1)); background: color-mix(in srgb, var(--dsw-alias-state-success-primary) 10%, var(--dsw-alias-bg-layer-1)); }',
+      '.dms-notice-error { border-color: color-mix(in srgb, var(--dsw-alias-state-error-primary) 50%, var(--dsw-alias-border-l1)); background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 10%, var(--dsw-alias-bg-layer-1)); }',
+      '.dms-notice-warn { border-color: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 50%, var(--dsw-alias-border-l1)); background: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 10%, var(--dsw-alias-bg-layer-1)); }',
+      '.dms-notice-text { min-width: 0; white-space: pre-wrap; }',
+      '.dms-diagnostic { margin-top: 10px; padding: 8px 10px; border-radius: 8px; background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 9%, var(--dsw-alias-bg-layer-1)); color: var(--dsw-alias-state-error-primary); font-size: 12.5px; white-space: pre-wrap; overflow-wrap: anywhere; }',
+      '.dms-confirm { border-color: color-mix(in srgb, var(--dsw-alias-state-error-primary) 45%, var(--dsw-alias-border-l1)); }',
+      '.dms-confirm-title { margin: 0 0 4px; font-size: 15px; font-weight: 650; overflow-wrap: anywhere; }',
+      '.dms-confirm-body { margin: 0; color: var(--dsw-alias-label-secondary); font-size: 13px; }',
+      '.dms-confirm-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 12px; }',
+      '.dms-loadbar { position: relative; height: 2px; width: 100%; max-width: 220px; overflow: hidden; border-radius: 2px; background: color-mix(in srgb, var(--dsw-alias-brand-primary) 18%, var(--dsw-alias-bg-layer-1)); }',
+      '.dms-loadbar::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 38%; border-radius: 2px; background: var(--dsw-alias-brand-primary); animation: dms-slide 1.1s ease-in-out infinite; }',
+      '@keyframes dms-slide { from { transform: translateX(-110%); } to { transform: translateX(310%); } }',
+      '@media (prefers-reduced-motion: reduce) { .dms-loadbar::after { animation: none; width: 100%; } .dms-btn, .dms-checkbox, .dms-tool { transition: none; } }',
+      '.dms-editor { display: flex; flex-direction: column; gap: 16px; }',
+      '.dms-editor-head { display: flex; flex-direction: column; gap: 4px; }',
+      '.dms-editor-title { margin: 0; font-size: 19px; font-weight: 650; line-height: 1.35; }',
+      '.dms-editor-intro { margin: 0; color: var(--dsw-alias-label-secondary); font-size: 13px; }',
+      '.dms-form { display: flex; flex-direction: column; gap: 16px; margin: 0; padding: 0; border: 0; min-width: 0; }',
+      '.dms-field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }',
+      '.dms-label { font-size: 13px; font-weight: 600; }',
+      '.dms-input { width: 100%; border: 1px solid var(--dsw-alias-border-l1); border-radius: 8px; background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary); padding: 8px 10px; font: inherit; font-size: 13.5px; line-height: 1.5; }',
+      '.dms-input::placeholder { color: var(--dsw-alias-label-secondary); opacity: .78; }',
+      '.dms-input:hover { border-color: var(--dsw-alias-border-l2); }',
+      '.dms-input:disabled { opacity: .62; cursor: default; }',
+      '.dms-input[aria-invalid="true"] { border-color: var(--dsw-alias-state-error-primary); }',
+      '.dms-textarea { min-height: 108px; resize: vertical; }',
+      '.dms-hint { margin: 0; color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; }',
+      '.dms-field-error { margin: 0; color: var(--dsw-alias-state-error-primary); font-size: 12.5px; line-height: 1.45; overflow-wrap: anywhere; }',
+      '.dms-tools { display: flex; flex-direction: column; gap: 10px; padding-top: 16px; border-top: 1px solid var(--dsw-alias-border-l1); min-width: 0; }',
+      '.dms-tools-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 12px; }',
+      '.dms-tools-title { margin: 0; font-size: 15px; font-weight: 650; }',
+      '.dms-tools-count { color: var(--dsw-alias-label-secondary); font-size: 12.5px; font-variant-numeric: tabular-nums; }',
+      '.dms-tools-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }',
+      '.dms-linkbtn { padding: 2px 4px; border: 0; border-radius: 5px; background: transparent; color: var(--dsw-alias-brand-primary); font: inherit; font-size: 12.5px; font-weight: 550; cursor: pointer; }',
+      '.dms-linkbtn:hover:not(:disabled) { text-decoration: underline; text-underline-offset: 2px; }',
+      '.dms-linkbtn:disabled { opacity: .5; cursor: default; }',
+      '.dms-groups { display: flex; flex-direction: column; gap: 10px; }',
+      '.dms-group { min-width: 0; margin: 0; padding: 12px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 10px; background: var(--dsw-alias-bg-layer-2); }',
+      '.dms-group-legend { width: 100%; padding: 0; margin-bottom: 9px; }',
+      '.dms-group-title { display: block; font-size: 13.5px; font-weight: 650; line-height: 1.4; color: var(--dsw-alias-label-primary); }',
+      '.dms-group-desc { display: block; margin-top: 2px; color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 1.45; }',
+      '.dms-host-extras { min-width: 0; border: 1px solid var(--dsw-alias-border-l1); border-radius: 10px; background: var(--dsw-alias-bg-layer-2); }',
+      '.dms-host-summary { display: block; padding: 12px; cursor: pointer; border-radius: 10px; }',
+      '.dms-host-summary:hover { background: color-mix(in srgb, var(--dsw-alias-brand-primary) 5%, var(--dsw-alias-bg-layer-2)); }',
+      '.dms-host-summary:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 2px; }',
+      '.dms-host-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }',
+      '.dms-host-count { color: var(--dsw-alias-label-secondary); font-size: 12px; font-variant-numeric: tabular-nums; }',
+      '.dms-host-body { padding: 0 12px 12px; }',
+      '.dms-group-inner { border: 0; border-top: 1px solid var(--dsw-alias-border-l1); border-radius: 0; background: transparent; padding: 10px 0 0; }',
+      '.dms-tool-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(228px, 1fr)); gap: 6px; }',
+      '.dms-tool { display: flex; align-items: flex-start; gap: 9px; min-width: 0; padding: 8px 9px; border: 1px solid transparent; border-radius: 8px; cursor: pointer; transition: background .12s ease, border-color .12s ease; }',
+      '.dms-tool:hover { background: var(--dsw-alias-bg-layer-1); border-color: var(--dsw-alias-border-l1); }',
+      '.dms-tool--on { background: color-mix(in srgb, var(--dsw-alias-brand-primary) 8%, var(--dsw-alias-bg-layer-2)); border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 30%, var(--dsw-alias-border-l1)); }',
+      '.dms-tool--on:hover { background: color-mix(in srgb, var(--dsw-alias-brand-primary) 12%, var(--dsw-alias-bg-layer-2)); }',
+      '.dms-checkbox { flex: none; width: 16px; height: 16px; margin: 2px 0 0; accent-color: var(--dsw-alias-brand-primary); cursor: pointer; }',
+      '.dms-checkbox:disabled { cursor: default; }',
+      '.dms-tool-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }',
+      '.dms-tool-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 7px; }',
+      '.dms-tool-label { font-size: 13px; font-weight: 550; line-height: 1.4; overflow-wrap: anywhere; }',
+      '.dms-tool-code { color: var(--dsw-alias-label-secondary); font-size: 11px; line-height: 1.4; overflow-wrap: anywhere; }',
+      '.dms-tool-hint { color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 1.42; overflow-wrap: anywhere; }',
+      '.dms-editor-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; padding-top: 16px; border-top: 1px solid var(--dsw-alias-border-l1); }',
+      '.dms-editor-error { margin: 0; }',
+      '.dms-footer { margin: 0; color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 1.55; overflow-wrap: anywhere; }',
+      '@media (max-width: 560px) { .dms-header { gap: 10px; } .dms-title { font-size: 18px; } .dms-card { padding: 13px; } .dms-group { padding: 10px; } .dms-tool-grid { grid-template-columns: 1fr; } .dms-card-actions { justify-content: flex-start; } .dms-editor-actions { justify-content: stretch; } .dms-editor-actions .dms-btn { flex: 1 1 130px; } }',
+    ].join('\n')
+
+    function SlidersIcon({ size = 16 }) {
+      return h('svg', { width: size, height: size, viewBox: '0 0 20 20', fill: 'none', 'aria-hidden': true },
+        h('path', { d: 'M3 5h14M3 10h14M3 15h14', stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round' }),
+        h('circle', { cx: 7.4, cy: 5, r: 2.1, fill: 'currentColor' }),
+        h('circle', { cx: 13, cy: 10, r: 2.1, fill: 'currentColor' }),
+        h('circle', { cx: 9.2, cy: 15, r: 2.1, fill: 'currentColor' }),
+      )
+    }
+
+    function PlusIcon() {
+      return h('svg', { width: 15, height: 15, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': true },
+        h('path', { d: 'M8 3v10M3 8h10', stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round' }),
+      )
+    }
+
+    async function apiCall(payload, signal) {
+      let response
+      try {
+        response = await fetch(API_PATH, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(payload),
+          credentials: 'same-origin',
+          signal,
+        })
+      } catch (error) {
+        if (error && error.name === 'AbortError') throw error
+        const failure = new Error('The Host API could not be reached. Check that DSH is running and try again.')
+        failure.code = 'network'
+        throw failure
+      }
+      let data
+      try {
+        data = await response.json()
+      } catch {
+        const failure = new Error('The Host returned an unreadable response (HTTP ' + response.status + ').')
+        failure.code = 'unreadable_response'
+        throw failure
+      }
+      if (!response.ok || !data || data.ok !== true) {
+        const message = data && data.error && data.error.message ? data.error.message : 'The request failed (HTTP ' + response.status + ').'
+        const error = new Error(message)
+        if (data && data.error && data.error.code) error.code = data.error.code
+        if (data && data.error && data.error.field) error.field = data.error.field
+        throw error
+      }
+      return data
+    }
+
+    function localizeError(t, error) {
+      if (error && typeof error.code === 'string') {
+        const key = 'error.' + error.code
+        const localized = t(key, { message: error.message || '' })
+        if (localized !== key) return localized
+      }
+      return error && error.message ? error.message : t('genericError')
+    }
+
+    function Notice({ kind, text, onDismiss, t }) {
+      const role = kind === 'success' ? 'status' : 'alert'
+      return h('div', { className: 'dms-notice dms-notice-' + kind, role },
+        h('span', { className: 'dms-notice-text' }, text),
+        onDismiss ? h('button', { type: 'button', className: 'dms-linkbtn', onClick: onDismiss }, t('dismiss')) : null,
+      )
+    }
+
+    function ModeCard({ mode, totalKnown, t, onEdit, onDelete, disabled }) {
+      const selectedNames = mode.tools.filter(name => name !== 'run_code')
+      const preview = selectedNames.slice(0, 8)
+      const rest = selectedNames.length - preview.length
+      return h('article', { className: 'dms-card dms-mode' },
+        h('div', { className: 'dms-card-head' },
+          h('h4', { className: 'dms-card-title' }, mode.name),
+          h('code', { className: 'dms-id' }, mode.id),
+        ),
+        mode.description ? h('p', { className: 'dms-card-desc' }, mode.description) : null,
+        mode.broken ? h('div', { className: 'dms-diagnostic dms-notice-error', role: 'alert' }, t('activationFailed', { message: mode.broken })) : null,
+        mode.runtimeError ? h('div', { className: 'dms-diagnostic', role: 'alert' }, t('runtimeInspectFailed', { message: mode.runtimeError })) : null,
+        h('div', { className: 'dms-toolrow' },
+          h('span', { className: 'dms-meta' }, t('toolsEnabled', { selected: selectedNames.length, total: totalKnown })),
+          preview.map(name => h('code', { className: 'dms-chip', key: name }, name)),
+          rest > 0 ? h('span', { className: 'dms-chip dms-chip-more' }, '+' + rest) : null,
+        ),
+        h('div', { className: 'dms-card-actions' },
+          h('button', { type: 'button', className: 'dms-btn', onClick: event => onEdit(mode, event), disabled }, t('edit')),
+          h('button', { type: 'button', className: 'dms-btn dms-btn-danger', onClick: event => onDelete(mode, event), disabled }, t('delete')),
+        ),
+      )
+    }
+
+    function ToolOption({ name, selected, hint, label, onToggle, disabled }) {
+      const id = 'dms-tool-' + name.replace(/[^a-zA-Z0-9_-]/g, '-')
+      return h('label', { className: 'dms-tool' + (selected ? ' dms-tool--on' : ''), htmlFor: id },
+        h('input', {
+          id,
+          type: 'checkbox',
+          className: 'dms-checkbox',
+          checked: selected,
+          onChange: () => onToggle(name),
+          disabled,
+        }),
+        h('span', { className: 'dms-tool-body' },
+          h('span', { className: 'dms-tool-head' },
+            h('span', { className: 'dms-tool-label' }, label),
+            h('code', { className: 'dms-tool-code' }, name),
+          ),
+          h('span', { className: 'dms-tool-hint' }, hint),
+        ),
+      )
+    }
+
+    function ToolGroup({ id, title, description, names, extras, selected, onToggle, t, disabled, hideLegend }) {
+      return h('fieldset', { className: 'dms-group' + (hideLegend ? ' dms-group-inner' : ''), 'aria-labelledby': 'dms-group-' + id },
+        hideLegend ? null : h('legend', { className: 'dms-group-legend' },
+          h('span', { className: 'dms-group-title', id: 'dms-group-' + id }, title),
+          h('span', { className: 'dms-group-desc' }, description),
+        ),
+        h('div', { className: 'dms-tool-grid' },
+          names.map(name => {
+            const extra = extras ? extras.find(item => item.name === name) : undefined
+            const label = extras ? name : t('tool.' + name + '.label')
+            const hint = extras ? (extra && extra.description ? extra.description : t('hostToolFallback')) : t('tool.' + name + '.hint')
+            return h(ToolOption, { key: name, name, selected: selected.has(name), hint, label, onToggle, disabled })
+          }),
+        ),
+      )
+    }
+
+    function ModeEditor({ isNew, mode, state, t, onCancel, onSaved }) {
+      const [name, setName] = useState(mode ? mode.name : '')
+      const [description, setDescription] = useState(mode ? mode.description : '')
+      const [instructions, setInstructions] = useState(mode ? mode.instructions : '')
+      const [saving, setSaving] = useState(false)
+      const [error, setError] = useState(null)
+      const nameRef = useRef(null)
+      const descRef = useRef(null)
+      const instructionsRef = useRef(null)
+      const ids = useId()
+      const nameId = ids + '-name'
+      const descId = ids + '-desc'
+      const instructionsId = ids + '-instructions'
+
+      const knownNames = useMemo(() => {
+        const names = []
+        const seen = new Set()
+        for (const group of state.catalog) {
+          for (const toolName of group.tools) {
+            if (!seen.has(toolName)) { seen.add(toolName); names.push(toolName) }
+          }
+        }
+        for (const extra of state.hostTools) {
+          if (!seen.has(extra.name)) { seen.add(extra.name); names.push(extra.name) }
+        }
+        return names
+      }, [state.catalog, state.hostTools])
+
+      const initialTools = useMemo(
+        () => (mode ? mode.tools : state.defaultTools).filter(toolName => knownNames.includes(toolName)),
+        [mode, state.defaultTools, knownNames],
+      )
+      const [selected, setSelected] = useState(() => new Set(initialTools))
+
+      useEffect(() => {
+        if (nameRef.current) nameRef.current.focus()
+      }, [])
+
+      function toggle(toolName) {
+        if (saving) return
+        setSelected(previous => {
+          const next = new Set(previous)
+          if (next.has(toolName)) next.delete(toolName)
+          else next.add(toolName)
+          return next
+        })
+      }
+
+      function replaceSelection(names) {
+        if (saving) return
+        setSelected(new Set(names))
+      }
+
+      function requestCancel() {
+        if (saving) return
+        const toolsChanged = selected.size !== initialTools.length || initialTools.some(toolName => !selected.has(toolName))
+        const dirty = name !== (mode ? mode.name : '')
+          || description !== (mode ? mode.description : '')
+          || instructions !== (mode ? mode.instructions : '')
+          || toolsChanged
+        if (dirty && !window.confirm(t('discardConfirm'))) return
+        onCancel()
+      }
+
+      async function submit(event) {
+        event.preventDefault()
+        if (saving) return
+        const trimmed = name.trim()
+        if (trimmed === '') {
+          setError({ text: t('requiredName'), field: 'name' })
+          if (nameRef.current) nameRef.current.focus()
+          return
+        }
+        if (instructions.includes('{{')) {
+          setError({ text: t('instructionsBraces'), field: 'instructions' })
+          if (instructionsRef.current) instructionsRef.current.focus()
+          return
+        }
+        setSaving(true)
+        setError(null)
+        try {
+          const payload = {
+            action: isNew ? 'create' : 'update',
+            ...(isNew ? {} : { id: mode.id }),
+            draft: {
+              name: trimmed,
+              description: description.trim(),
+              instructions: instructions.trim(),
+              tools: knownNames.filter(toolName => selected.has(toolName)),
+            },
+          }
+          const data = await apiCall(payload)
+          onSaved(data, isNew ? t('createdNotice', { name: trimmed }) : t('updatedNotice', { name: trimmed }))
+        } catch (caught) {
+          const field = caught && typeof caught.field === 'string' ? caught.field : undefined
+          setError({ text: localizeError(t, caught), ...(field === undefined ? {} : { field }) })
+          if (field === 'name') nameRef.current?.focus()
+          else if (field === 'description') descRef.current?.focus()
+          else if (field === 'instructions') instructionsRef.current?.focus()
+          setSaving(false)
+        }
+      }
+
+      const count = selected.size
+      const total = knownNames.length
+
+      return h('div', { className: 'dms-stack' },
+        h('style', null, CSS),
+        h('button', { type: 'button', className: 'dms-back', onClick: requestCancel, disabled: saving }, '← ', t('backToList')),
+        h('section', { className: 'dms-card dms-editor', 'aria-labelledby': 'dms-editor-title' },
+          h('div', { className: 'dms-editor-head' },
+            h('h3', { className: 'dms-editor-title', id: 'dms-editor-title' }, isNew ? t('editorCreateTitle') : t('editorEditTitle')),
+            h('p', { className: 'dms-editor-intro' }, t('editorIntro')),
+          ),
+          h('form', { className: 'dms-form', onSubmit: submit, noValidate: true },
+            h('div', { className: 'dms-field' },
+              h('label', { className: 'dms-label', htmlFor: nameId }, t('nameLabel')),
+              h('input', {
+                ref: nameRef,
+                id: nameId,
+                className: 'dms-input',
+                type: 'text',
+                value: name,
+                onChange: event => setName(event.target.value),
+                placeholder: t('namePlaceholder'),
+                maxLength: 60,
+                autoComplete: 'off',
+                disabled: saving,
+                'aria-required': true,
+                'aria-invalid': error && error.field === 'name' ? true : undefined,
+                'aria-describedby': error && error.field === 'name' ? nameId + '-error' : undefined,
+              }),
+              h('p', { className: 'dms-hint' }, isNew ? t('nameHint') : t('nameHintEdit', { id: mode.id })),
+              error && error.field === 'name' ? h('p', { className: 'dms-field-error', id: nameId + '-error', role: 'alert' }, error.text) : null,
+            ),
+            h('div', { className: 'dms-field' },
+              h('label', { className: 'dms-label', htmlFor: descId }, t('descriptionLabel')),
+              h('input', {
+                ref: descRef,
+                id: descId,
+                className: 'dms-input',
+                type: 'text',
+                value: description,
+                onChange: event => setDescription(event.target.value),
+                placeholder: t('descriptionPlaceholder'),
+                maxLength: 240,
+                autoComplete: 'off',
+                disabled: saving,
+                'aria-invalid': error && error.field === 'description' ? true : undefined,
+                'aria-describedby': error && error.field === 'description' ? descId + '-error' : undefined,
+              }),
+              h('p', { className: 'dms-hint' }, t('descriptionHint')),
+              error && error.field === 'description' ? h('p', { className: 'dms-field-error', id: descId + '-error', role: 'alert' }, error.text) : null,
+            ),
+            h('div', { className: 'dms-field' },
+              h('label', { className: 'dms-label', htmlFor: instructionsId }, t('instructionsLabel')),
+              h('textarea', {
+                ref: instructionsRef,
+                id: instructionsId,
+                className: 'dms-input dms-textarea',
+                value: instructions,
+                onChange: event => setInstructions(event.target.value),
+                placeholder: t('instructionsPlaceholder'),
+                maxLength: 4000,
+                rows: 4,
+                disabled: saving,
+                'aria-invalid': error && error.field === 'instructions' ? true : undefined,
+                'aria-describedby': error && error.field === 'instructions' ? instructionsId + '-error' : undefined,
+              }),
+              h('p', { className: 'dms-hint' }, t('instructionsHint')),
+              error && error.field === 'instructions' ? h('p', { className: 'dms-field-error', id: instructionsId + '-error', role: 'alert' }, error.text) : null,
+            ),
+            h('section', { className: 'dms-tools', 'aria-labelledby': 'dms-tools-title' },
+              h('div', { className: 'dms-tools-head' },
+                h('h4', { className: 'dms-tools-title', id: 'dms-tools-title' }, t('toolsLabel')),
+                h('span', { className: 'dms-tools-count', 'aria-live': 'polite' }, t('selectedCounter', { selected: count, total })),
+              ),
+              h('div', { className: 'dms-tools-actions' },
+                h('button', { type: 'button', className: 'dms-linkbtn', onClick: () => replaceSelection(state.defaultTools), disabled: saving }, t('recommended')),
+                h('button', { type: 'button', className: 'dms-linkbtn', onClick: () => replaceSelection(knownNames), disabled: saving }, t('selectAll')),
+                h('button', { type: 'button', className: 'dms-linkbtn', onClick: () => replaceSelection([]), disabled: saving }, t('clearAll')),
+              ),
+              h('p', { className: 'dms-hint' }, t('toolsHelp')),
+              h('div', { className: 'dms-groups' },
+                state.catalog.map(group => h(ToolGroup, {
+                  key: group.id,
+                  id: group.id,
+                  title: t('group.' + group.id + '.title'),
+                  description: t('group.' + group.id + '.desc'),
+                  names: group.tools,
+                  selected,
+                  onToggle: toggle,
+                  t,
+                  disabled: saving,
+                })),
+                state.hostTools.length > 0 ? h('details', { key: 'host', className: 'dms-host-extras' },
+                  h('summary', { className: 'dms-host-summary' },
+                    h('span', { className: 'dms-host-heading' },
+                      h('span', { className: 'dms-group-title', id: 'dms-group-host' }, t('group.host.title')),
+                      h('span', { className: 'dms-host-count' }, t('group.host.count', {
+                        selected: state.hostTools.filter(item => selected.has(item.name)).length,
+                        total: state.hostTools.length,
+                      })),
+                    ),
+                    h('span', { className: 'dms-group-desc' }, t('group.host.desc')),
+                  ),
+                  h('div', { className: 'dms-host-body' }, h(ToolGroup, {
+                    id: 'host',
+                    title: t('group.host.title'),
+                    description: t('group.host.desc'),
+                    names: state.hostTools.map(item => item.name),
+                    extras: state.hostTools,
+                    selected,
+                    onToggle: toggle,
+                    t,
+                    disabled: saving,
+                    hideLegend: true,
+                  })),
+                ) : null,
+              ),
+            ),
+            error && (!error.field || error.field === 'tools') ? h(Notice, { kind: 'error', text: error.text }) : null,
+            h('div', { className: 'dms-editor-actions' },
+              h('button', { type: 'button', className: 'dms-btn', onClick: requestCancel, disabled: saving }, t('cancel')),
+              h('button', { type: 'submit', className: 'dms-btn dms-btn-primary', disabled: saving }, saving ? t('saving') : (isNew ? t('saveCreate') : t('saveEdit'))),
+            ),
+          ),
+        ),
+      )
+    }
+
+    function PageView({ t }) {
+      const [state, setState] = useState(null)
+      const [loading, setLoading] = useState(true)
+      const [loadError, setLoadError] = useState(null)
+      const [editor, setEditor] = useState(null)
+      const [pendingDelete, setPendingDelete] = useState(null)
+      const [deleting, setDeleting] = useState(false)
+      const [deleteError, setDeleteError] = useState(null)
+      const [notice, setNotice] = useState(null)
+      const aliveRef = useRef(true)
+      const newModeRef = useRef(null)
+      const cancelDeleteRef = useRef(null)
+      const deleteTriggerRef = useRef(null)
+      const editorReturnFocusRef = useRef(null)
+
+      async function loadState() {
+        setLoading(true)
+        setLoadError(null)
+        try {
+          const data = await apiCall({ action: 'state' })
+          if (!aliveRef.current) return
+          setState(data.state)
+        } catch (error) {
+          if (!aliveRef.current) return
+          setLoadError(localizeError(t, error))
+        } finally {
+          if (aliveRef.current) setLoading(false)
+        }
+      }
+
+      useEffect(() => {
+        aliveRef.current = true
+        void loadState()
+        return () => { aliveRef.current = false }
+      }, [])
+
+      useEffect(() => {
+        if (!notice || notice.kind !== 'success') return undefined
+        const timer = setTimeout(() => setNotice(null), 6500)
+        return () => clearTimeout(timer)
+      }, [notice])
+
+      useEffect(() => {
+        if (pendingDelete && cancelDeleteRef.current) cancelDeleteRef.current.focus()
+      }, [pendingDelete])
+
+      function openEditor(mode, trigger) {
+        editorReturnFocusRef.current = trigger || document.activeElement
+        setNotice(null)
+        setPendingDelete(null)
+        setDeleteError(null)
+        setEditor({ mode })
+      }
+
+      function closeEditor() {
+        setEditor(null)
+        setTimeout(() => {
+          if (editorReturnFocusRef.current && typeof editorReturnFocusRef.current.focus === 'function') {
+            editorReturnFocusRef.current.focus()
+          }
+        }, 0)
+      }
+
+      function handleSaved(data, message) {
+        const repairNotice = data.defaultRepair ? ' ' + t('defaultResetNotice', data.defaultRepair) : ''
+        setState(data.state)
+        setEditor(null)
+        setPendingDelete(null)
+        setNotice({ kind: 'success', text: message + repairNotice })
+        setTimeout(() => newModeRef.current?.focus(), 0)
+      }
+
+      function cancelDelete() {
+        if (deleting) return
+        setPendingDelete(null)
+        setDeleteError(null)
+        setTimeout(() => deleteTriggerRef.current?.focus(), 0)
+      }
+
+      async function confirmDelete() {
+        if (!pendingDelete || deleting) return
+        setDeleting(true)
+        setDeleteError(null)
+        const deletingName = pendingDelete.name
+        try {
+          const data = await apiCall({ action: 'delete', id: pendingDelete.id })
+          setState(data.state)
+          setPendingDelete(null)
+          const repairNotice = data.defaultRepair ? ' ' + t('defaultResetNotice', data.defaultRepair) : ''
+          setNotice({ kind: 'success', text: t('deletedNotice', { name: deletingName }) + repairNotice })
+          setTimeout(() => newModeRef.current?.focus(), 0)
+        } catch (error) {
+          setDeleteError(localizeError(t, error))
+        } finally {
+          setDeleting(false)
+        }
+      }
+
+      if (editor) {
+        return h(ModeEditor, {
+          key: editor.mode ? editor.mode.id : 'new',
+          isNew: editor.mode === null,
+          mode: editor.mode,
+          state,
+          t,
+          onCancel: closeEditor,
+          onSaved: handleSaved,
+        })
+      }
+
+      const totalKnown = state
+        ? new Set([...state.catalog.flatMap(group => group.tools), ...state.hostTools.map(item => item.name)]).size
+        : 0
+
+      return h('div', { className: 'dms-stack' },
+        h('style', null, CSS),
+        h('div', { className: 'dms-header' },
+          h('div', { className: 'dms-header-copy' },
+            h('h3', { className: 'dms-title' }, t('heading')),
+            h('p', { className: 'dms-intro' }, t('intro')),
+          ),
+          state ? h('button', { ref: newModeRef, type: 'button', className: 'dms-btn dms-btn-primary', onClick: event => openEditor(null, event.currentTarget) },
+            h(PlusIcon),
+            t('newMode'),
+          ) : null,
+        ),
+        notice ? h(Notice, { kind: notice.kind, text: notice.text, onDismiss: () => setNotice(null), t }) : null,
+        state && state.loadError ? h(Notice, { kind: 'warn', text: t('storedWarning', { message: state.loadError }) }) : null,
+        state && state.loadWarnings && state.loadWarnings.length > 0 ? h('div', { className: 'dms-stack' },
+          state.loadWarnings.map((warning, index) => h(Notice, { key: index, kind: 'warn', text: t('storedWarning', { message: warning }) })),
+        ) : null,
+        loading && !state ? h('div', { className: 'dms-card dms-state', role: 'status' },
+          h('div', { className: 'dms-loadbar', role: 'progressbar', 'aria-label': t('loading') }),
+          h('p', { className: 'dms-state-body' }, t('loading')),
+        ) : null,
+        loadError && !state ? h('div', { className: 'dms-card dms-state', role: 'alert' },
+          h('p', { className: 'dms-state-title' }, t('loadFailed')),
+          h('p', { className: 'dms-state-body' }, loadError),
+          h('button', { type: 'button', className: 'dms-btn', onClick: () => { void loadState() } }, t('retry')),
+        ) : null,
+        state && pendingDelete ? h('div', {
+          className: 'dms-card dms-confirm',
+          role: 'alertdialog',
+          'aria-labelledby': 'dms-delete-title',
+          'aria-describedby': 'dms-delete-body',
+          onKeyDown: event => {
+            if (event.key === 'Escape' && !deleting) {
+              event.stopPropagation()
+              cancelDelete()
+            }
+          },
+        },
+          h('h4', { className: 'dms-confirm-title', id: 'dms-delete-title' }, t('deleteTitle', { name: pendingDelete.name })),
+          h('p', { className: 'dms-confirm-body', id: 'dms-delete-body' }, t('deleteBody')),
+          deleteError ? h('div', { className: 'dms-diagnostic', role: 'alert' }, deleteError) : null,
+          h('div', { className: 'dms-confirm-actions' },
+            h('button', { ref: cancelDeleteRef, type: 'button', className: 'dms-btn', onClick: cancelDelete, disabled: deleting }, t('cancel')),
+            h('button', { type: 'button', className: 'dms-btn dms-btn-danger', onClick: () => { void confirmDelete() }, disabled: deleting }, deleting ? t('deleting') : t('confirmDelete')),
+          ),
+        ) : null,
+        state && state.modes.length === 0 ? h('div', { className: 'dms-card dms-state' },
+          h('p', { className: 'dms-state-title' }, t('emptyTitle')),
+          h('p', { className: 'dms-state-body' }, t('emptyBody')),
+          h('button', { type: 'button', className: 'dms-btn dms-btn-primary', onClick: event => openEditor(null, event.currentTarget) }, h(SlidersIcon), t('emptyAction')),
+        ) : null,
+        state && state.modes.length > 0 ? h('div', { className: 'dms-modes' },
+          state.modes.map(mode => h(ModeCard, {
+            key: mode.id,
+            mode,
+            totalKnown,
+            t,
+            disabled: deleting,
+            onEdit: (value, event) => openEditor(value, event.currentTarget),
+            onDelete: (value, event) => {
+              deleteTriggerRef.current = event.currentTarget
+              setNotice(null)
+              setDeleteError(null)
+              setPendingDelete(value)
+              setEditor(null)
+            },
+          })),
+        ) : null,
+        state && state.modes.length > 0 ? h('p', { className: 'dms-footer' }, t('footer')) : null,
+        // Keep the summary view's copy available to the bundle list without fetching.
+      )
+    }
+
+    function StudioView({ view, t }) {
+      if (view !== 'page') {
+        return h('div', { className: 'dms-root' }, h('style', null, CSS), h('p', { className: 'dms-summary' }, t('summary')))
+      }
+      return h('div', { className: 'dms-root' }, h(PageView, { t }))
+    }
+
+    return {
+      inject: ['slots', 'locale'],
+      apply(ctx) {
+        ctx.effect(() => ctx.locale.register(LOCALE_NS, { zh, en }), 'mode-studio: dictionaries')
+        const t = ctx.locale.bind(LOCALE_NS)
+        ctx.slots.inject('plugins.bundle.config', () => ctx.slots.register({
+          name: 'plugins.bundle.config',
+          key: PACKAGE_NAME,
+        }, props => h(StudioView, { view: props.view, t })))
+      },
+    }
+  },
+})
