@@ -17,7 +17,7 @@ dsh plugin --profile web add github:2389006038/dsh-mode-studio
 
 也可下载 [v1.0.0 tgz bundle](https://github.com/2389006038/dsh-mode-studio/releases/download/v1.0.0/dsh-mode-studio-1.0.0.tgz) 解压后作为本地 bundle 安装，或直接把本仓库克隆目录作为本地 bundle 安装。无需额外配置，打开「插件」→「Agent 模式工作室」即可使用。
 
-**兼容要求**：DeepSeek Harness `^0.3.0-rc.3`；Windows（`pwsh`）与 Linux / macOS（`bash`）；仅用 Node.js 内置模块，无第三方依赖。
+**兼容要求**：DeepSeek Harness `>=0.2.3-alpha.3`（不设上限，不锁版本）。最低版本取决于本插件依赖的 `agentPresets` 服务，该服务自 `0.2.3-alpha.3` 引入，`0.2.2-rc.5` 及更早版本缺少它；已在 `0.3.0-rc.3`（Desktop NEXT 2.0.29-next）实测运行，并核对 `0.2.3-alpha.3`–`0.3.0-rc.4` 的核心接口契约一致。支持 Windows（`pwsh`）与 Linux / macOS（`bash`），仅用 Node.js 内置模块，无第三方依赖。
 
 ## 使用
 
