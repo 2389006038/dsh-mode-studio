@@ -9,7 +9,15 @@ import {
   getCatalog,
   getDefaultTools,
   getManagedToolNames,
+  mirrorCompactionConfig,
+  presetCompactionConfig,
 } from './lib/catalog.js'
+import {
+  COMPACTION_STORE_VERSION,
+  CompactionConfigError,
+  normalizeCompactionConfig,
+  resolveEffectiveCompaction,
+} from './lib/compaction.js'
 
 export const name = 'mode-studio'
 export const inject = ['agentPresets', 'tools', 'agents', 'connection']
@@ -19,40 +27,32 @@ const STORE_VERSION = 1
 const ID_PATTERN = /^ms-[a-z0-9]+(?:-[a-z0-9]+)*$/
 const DATA_DIR = fileURLToPath(new URL('./data/', import.meta.url))
 const DATA_FILE = path.join(DATA_DIR, 'modes.json')
-
-const COMPACTION_CONFIG_KEYS = [
-  'thresholdRatio',
-  'headroomTokens',
-  'retainRatio',
-  'retainTokens',
-  'summarizationProvider',
-  'summarizationModel',
-  'maxTokens',
-  'compactionRetries',
-  'maxOverflowRetries',
-  'modelPolicies',
-  'auto',
-]
+const COMPACTION_FILE = path.join(DATA_DIR, 'compaction.json')
 
 /**
- * Read the Host compaction backend's resolved configuration as plain data.
+ * Read the deployment's compaction-basic configuration as plain data.
  *
  * Generated presets isolate their own compaction group, so without this copy
- * they ignore the deployment's compaction settings (for example a profile
- * patch on the root `compaction-basic` row) and fall back to library
- * defaults. Unknown keys are dropped to stay valid for compaction-basic.
+ * they ignore the deployment's compaction settings and fall back to library
+ * defaults. Hosts that provide a root `compaction` service are read first;
+ * otherwise the declared settings of loaded presets are mirrored, which is
+ * where Web hosts mount compaction-basic. Unknown keys are dropped to stay
+ * valid for compaction-basic.
  * @param {object} ctx Plugin context on the Host tree.
- * @returns {object | undefined} Settings to forward, or undefined when the
- *   Host mounts no compatible compaction configuration.
+ * @returns {object | undefined} Settings to forward, or undefined when no
+ *   compatible compaction configuration is available.
  */
 function hostCompactionConfig(ctx) {
-  const config = ctx.get('compaction')?.config
-  if (typeof config !== 'object' || config === null) return undefined
-  const mirrored = {}
-  for (const key of COMPACTION_CONFIG_KEYS) {
-    if (config[key] !== undefined) mirrored[key] = structuredClone(config[key])
+  try {
+    const direct = mirrorCompactionConfig(ctx.get('compaction')?.config)
+    if (direct !== undefined) return direct
+    const entries = ctx.get('loader')?.entries()
+    if (entries === undefined) return undefined
+    return presetCompactionConfig(entries, [ctx.agentPresets.defaultId, 'standard'])
+  } catch (error) {
+    ctx.logger?.warn?.(`mode-studio: could not read compaction settings: ${String(error)}`)
+    return undefined
   }
-  return Object.keys(mirrored).length === 0 ? undefined : mirrored
 }
 
 class StudioError extends Error {
@@ -156,6 +156,23 @@ async function writeStore(modes) {
   }
 }
 
+async function writeCompactionStore(config) {
+  if (config === null) {
+    await rm(COMPACTION_FILE, { force: true })
+    return
+  }
+  await mkdir(DATA_DIR, { recursive: true })
+  const temporary = `${COMPACTION_FILE}.${process.pid}.${randomBytes(3).toString('hex')}.tmp`
+  const body = `${JSON.stringify({ version: COMPACTION_STORE_VERSION, config }, null, 2)}\n`
+  try {
+    await writeFile(temporary, body, { encoding: 'utf8' })
+    await rename(temporary, COMPACTION_FILE)
+  } catch (error) {
+    await rm(temporary, { force: true }).catch(() => {})
+    throw error
+  }
+}
+
 export async function apply(ctx) {
   const logger = ctx.logger
   const platform = process.platform
@@ -164,6 +181,10 @@ export async function apply(ctx) {
   let loadError = null
   let loadWarnings = []
   let preserveCorruptStore = false
+  /** @type {object | null} */
+  let compactionOverride = null
+  let compactionLoadWarning = null
+  let preserveCorruptCompaction = false
   /** @type {Map<string, { dispose: () => Promise<void>, def: object, mode: object }>} */
   const registrations = new Map()
   /** @type {Map<string, string>} */
@@ -200,6 +221,36 @@ export async function apply(ctx) {
     preserveCorruptStore = false
     loadError = null
     loadWarnings = []
+  }
+
+  async function persistCompaction(config) {
+    if (preserveCorruptCompaction) {
+      const backup = `${COMPACTION_FILE}.corrupt-${Date.now()}.json`
+      try {
+        await copyFile(COMPACTION_FILE, backup)
+        logger.warn(`mode-studio: unreadable saved compaction data was preserved at ${backup}`)
+      } catch (error) {
+        if (error?.code !== 'ENOENT') throw error
+      }
+    }
+    await writeCompactionStore(config)
+    preserveCorruptCompaction = false
+    compactionLoadWarning = null
+  }
+
+  function effectiveCompaction() {
+    if (compactionOverride !== null) return structuredClone(compactionOverride)
+    return hostCompactionConfig(ctx)
+  }
+
+  function compactionSnapshot() {
+    const effective = resolveEffectiveCompaction(compactionOverride, hostCompactionConfig(ctx))
+    return {
+      source: effective.source,
+      hasOverride: compactionOverride !== null,
+      config: effective.config,
+      ...(compactionLoadWarning === null ? {} : { loadWarning: compactionLoadWarning }),
+    }
   }
 
   function hostTools() {
@@ -271,7 +322,7 @@ export async function apply(ctx) {
     const def = buildPresetDefinition(mode, {
       platform,
       order: mode.order,
-      compaction: hostCompactionConfig(ctx),
+      compaction: effectiveCompaction(),
     })
     const dispose = await ctx.agentPresets.register(def)
     const snapshot = { ...mode, tools: [...mode.tools] }
@@ -291,6 +342,73 @@ export async function apply(ctx) {
       return (await ctx.agentPresets.list()).find(preset => preset.id === id)?.broken
     } catch (error) {
       return `Could not inspect the Agent preset: ${String(error)}`
+    }
+  }
+
+  async function unregisterAllModes() {
+    for (const mode of [...modes]) {
+      try {
+        await unregisterMode(mode.id)
+      } catch (error) {
+        logger.warn(`mode-studio: could not unregister ${mode.id} while updating compaction settings: ${String(error)}`)
+      }
+    }
+  }
+
+  async function registerAllModes(ignoreBrokenIds) {
+    const nextErrors = new Map()
+    let failure = null
+    for (const mode of modes) {
+      try {
+        await registerMode(mode)
+        const broken = await brokenReason(mode.id)
+        if (broken !== undefined) {
+          nextErrors.set(mode.id, broken)
+          if (!ignoreBrokenIds.has(mode.id) && failure === null) {
+            failure = new StudioError(
+              'preset_failed',
+              `The compaction settings were not saved because mode "${mode.name}" failed to activate: ${broken}`,
+              422,
+            )
+          }
+        }
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error)
+        nextErrors.set(mode.id, message)
+        if (!ignoreBrokenIds.has(mode.id) && failure === null) {
+          failure = error instanceof StudioError
+            ? error
+            : new StudioError(
+              'preset_failed',
+              `The compaction settings were not saved because mode "${mode.name}" failed to activate: ${message}`,
+              422,
+            )
+        }
+      }
+    }
+    registrationErrors.clear()
+    for (const [id, message] of nextErrors) registrationErrors.set(id, message)
+    return failure
+  }
+
+  async function replaceCompaction(nextOverride) {
+    const previousOverride = compactionOverride
+    const previouslyBroken = new Set(registrationErrors.keys())
+    await unregisterAllModes()
+    compactionOverride = nextOverride
+    let failure = await registerAllModes(previouslyBroken)
+    if (failure === null) {
+      try {
+        await persistCompaction(nextOverride)
+      } catch (error) {
+        failure = error
+      }
+    }
+    if (failure !== null) {
+      await unregisterAllModes()
+      compactionOverride = previousOverride
+      await registerAllModes(previouslyBroken)
+      throw failure
     }
   }
 
@@ -398,6 +516,7 @@ export async function apply(ctx) {
       version: STORE_VERSION,
       platform,
       modes: modesOut,
+      compaction: compactionSnapshot(),
       catalog: getCatalog(platform),
       defaultTools: getDefaultTools(platform),
       hostTools: hostTools(),
@@ -482,6 +601,21 @@ export async function apply(ctx) {
       loadError = error instanceof Error ? error.message : String(error)
       preserveCorruptStore = true
       logger.warn(`mode-studio: saved modes could not be loaded: ${loadError}`)
+    }
+  }
+
+  try {
+    const text = await readFile(COMPACTION_FILE, 'utf8')
+    const parsed = JSON.parse(text)
+    if (typeof parsed !== 'object' || parsed === null || parsed.version !== COMPACTION_STORE_VERSION || !('config' in parsed)) {
+      throw new Error(`Expected a version ${COMPACTION_STORE_VERSION} compaction settings file.`)
+    }
+    compactionOverride = parsed.config === null ? null : normalizeCompactionConfig(parsed.config)
+  } catch (error) {
+    if (error?.code !== 'ENOENT') {
+      compactionLoadWarning = error instanceof Error ? error.message : String(error)
+      preserveCorruptCompaction = true
+      logger.warn(`mode-studio: saved compaction settings could not be loaded: ${compactionLoadWarning}`)
     }
   }
 
@@ -615,6 +749,27 @@ export async function apply(ctx) {
       const defaultRepair = await ensureUsableDefault()
       notifyPresetRosterChanged()
       return { modeId: id, state: await snapshot(), ...(defaultRepair === null ? {} : { defaultRepair }) }
+    }
+
+    if (action === 'save-compaction') {
+      let normalized
+      try {
+        normalized = normalizeCompactionConfig(body.config)
+      } catch (error) {
+        if (error instanceof CompactionConfigError) {
+          throw new StudioError('invalid_compaction', error.message, 400, error.field || undefined)
+        }
+        throw error
+      }
+      await replaceCompaction(normalized)
+      notifyPresetRosterChanged()
+      return { state: await snapshot() }
+    }
+
+    if (action === 'reset-compaction') {
+      await replaceCompaction(null)
+      notifyPresetRosterChanged()
+      return { state: await snapshot() }
     }
 
     throw new StudioError('unknown_action', `Unknown action: ${String(action)}`, 400)

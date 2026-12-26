@@ -3,4 +3,5 @@ node_modules/
 .DS_Store
 .idea/
 .vscode/
-modes.json.corrupt-*.json
+*.corrupt-*.json
+data/compaction.json

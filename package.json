@@ -1,6 +1,6 @@
 {
   "name": "dsh-mode-studio",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "Agent 模式工作室：创建可持久保存的 Agent 模式，并自由开关工具以节省上下文。",
   "license": "MIT",
   "author": "liushiye",

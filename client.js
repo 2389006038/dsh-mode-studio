@@ -79,8 +79,80 @@ window.__ModuleLoader__.load({
       activationFailed: '模式激活失败：{message}',
       runtimeInspectFailed: '无法读取该模式的工具列表：{message}',
       storedWarning: '读取已保存的模式时出现提示：{message}',
-      footer: '模式保存在插件本地的 modes.json 文件中，DSH 重启后会自动重新载入。修改只影响之后新建或切换模式的会话；已经运行的会话保留开始时的版本。',
+      footer: '模式保存在插件本地的 modes.json 文件中，压缩设置保存在 compaction.json 中（未自定义时继承宿主配置），DSH 重启后会自动重新载入。修改只影响之后新建或切换模式的会话；已经运行的会话保留开始时的版本。',
       hostToolFallback: '由宿主或其他插件注册的工具。',
+      compactionTitle: '长对话压缩',
+      compactionIntro: '调整本插件创建的自定义模式使用的压缩策略。默认继承宿主配置；保存后仅覆盖这些自定义模式，不影响内置模式。',
+      compactionOpen: '调整压缩参数',
+      compactionCurrentSource: '当前来源：{source}',
+      'compactionSource.plugin': '插件自定义',
+      'compactionSource.host': '继承宿主配置',
+      'compactionSource.default': '库默认值',
+      compactionThresholdShort: '触发阈值',
+      compactionHeadroomShort: '额外余量',
+      compactionMaxTokensShort: '摘要上限',
+      compactionRetentionShort: '近期保留',
+      compactionAutoShort: '自动压缩',
+      compactionSummaryModelShort: '摘要模型',
+      compactionOn: '开启',
+      compactionOff: '关闭',
+      compactionInheritModel: '沿用对话模型',
+      compactionRetainTokensValue: '{value} tokens',
+      compactionRetainRatioValue: '比例 {value}',
+      compactionLoadWarning: '无法读取已保存的压缩设置：{message}',
+      compactionEditorTitle: '压缩参数设置',
+      compactionEditorIntro: '配置自定义模式在长对话中何时压缩、保留多少近期上下文，以及使用哪个模型生成摘要。保存后会重新载入所有自定义模式；运行中的会话保留当前版本。',
+      compactionSectionTrigger: '触发与预算',
+      compactionSectionTriggerDesc: '决定何时开始压缩，以及为路由输出和摘要预留多少 token 空间。',
+      compactionAutoLabel: '启用自动压缩（auto）',
+      compactionAutoHint: '关闭后不会在步骤边界自动压缩或从上下文溢出中恢复；仍可手动执行 /compact。',
+      compactionThresholdLabel: '触发阈值比例（thresholdRatio）',
+      compactionThresholdHint: '取值 (0, 1]，默认 0.8。触发 token = min(上下文窗口 × 比例, 窗口 − 输出预留 − 额外余量)。',
+      compactionHeadroomLabel: '额外压力余量（headroomTokens）',
+      compactionHeadroomHint: '非负整数 token，默认 65536。在路由请求输出预留之外额外留出的压力空间。',
+      compactionMaxTokensLabel: '摘要输出上限（maxTokens）',
+      compactionMaxTokensHint: '正整数 token，默认跟随额外余量。限制每次摘要请求的输出长度（包含推理 token）。',
+      compactionSectionRetention: '近期上下文保留',
+      compactionSectionRetentionDesc: '压缩时逐字保留的最近对话预算；比例与固定 token 数二选一。',
+      compactionRetainModeLabel: '保留方式',
+      compactionRetainModeRatio: '按上下文比例（retainRatio）',
+      compactionRetainModeTokens: '固定 token 数（retainTokens）',
+      compactionRetainRatioLabel: '保留比例（retainRatio）',
+      compactionRetainRatioHint: '取值 (0, 1]，默认 0.16，并且必须小于触发阈值比例。',
+      compactionRetainTokensLabel: '保留 token 数（retainTokens）',
+      compactionRetainTokensHint: '非负整数。运行时必须小于该模型解析出的触发阈值。',
+      compactionSectionSummary: '摘要模型',
+      compactionSectionSummaryDesc: '两项同时填写时由指定提供方与模型生成摘要；同时留空时沿用产生最新助手消息的模型。',
+      compactionProviderLabel: '摘要提供方（summarizationProvider）',
+      compactionProviderPlaceholder: '留空则沿用对话模型',
+      compactionModelLabel: '摘要模型（summarizationModel）',
+      compactionModelPlaceholder: '留空则沿用对话模型',
+      compactionSectionRetries: '重试与恢复',
+      compactionCompactionRetriesLabel: '额外压缩重试次数（compactionRetries）',
+      compactionCompactionRetriesHint: '非负整数，默认 1。首次压缩后压力仍高于阈值时的额外尝试次数。',
+      compactionMaxOverflowRetriesLabel: '溢出恢复重试次数（maxOverflowRetries）',
+      compactionMaxOverflowRetriesHint: '非负整数，默认 1；设为 0 只关闭上下文溢出恢复。',
+      compactionAdvancedTitle: '按模型覆盖策略（modelPolicies，高级）',
+      compactionAdvancedDesc: '可选 JSON 数组。每一项用精确的 provider 与 model 匹配路由，并覆盖上述任一策略字段；留空或 [] 表示不使用按模型覆盖。',
+      compactionPoliciesLabel: 'modelPolicies JSON',
+      compactionPoliciesPlaceholder: '[\n  { "provider": "your-provider", "model": "your-model", "thresholdRatio": 0.7 }\n]',
+      compactionPoliciesHint: '支持字段：provider、model、thresholdRatio、headroomTokens、retainRatio / retainTokens、maxTokens、summarizationProvider / summarizationModel、compactionRetries、maxOverflowRetries。provider 与 model 必填且组合不能重复。',
+      compactionReset: '恢复宿主配置',
+      compactionResetConfirm: '恢复为宿主配置并清除插件自定义的压缩参数？',
+      compactionSave: '保存压缩设置',
+      compactionSavedNotice: '压缩设置已保存，并已应用到所有自定义模式。',
+      compactionResetNotice: '已恢复为宿主压缩配置（宿主未配置时使用库默认值）。',
+      compactionErrThreshold: '触发阈值比例必须是 (0, 1] 之间的数字。',
+      compactionErrHeadroom: '额外压力余量必须是非负整数。',
+      compactionErrMaxTokens: '摘要输出上限必须是正整数。',
+      compactionErrRetainRatio: '保留比例必须是 (0, 1] 之间的数字。',
+      compactionErrRetainLessThanThreshold: '保留比例必须小于触发阈值比例。',
+      compactionErrRetainTokens: '保留 token 数必须是非负整数。',
+      compactionErrPair: '摘要提供方与摘要模型必须同时填写或同时留空。',
+      compactionErrRetries: '重试次数必须是非负整数。',
+      compactionErrPoliciesJson: '按模型覆盖策略必须是有效的 JSON。',
+      compactionErrPoliciesArray: '按模型覆盖策略必须是 JSON 数组。',
+      'error.invalid_compaction': '压缩设置无效：{message}',
       'group.files.title': '文件',
       'group.files.desc': '读取、创建、编辑和批量修改工作区文件。',
       'group.search.title': '搜索',
@@ -248,8 +320,80 @@ window.__ModuleLoader__.load({
       activationFailed: 'The mode failed to activate: {message}',
       runtimeInspectFailed: 'Could not read this mode\'s tool list: {message}',
       storedWarning: 'Saved data warning: {message}',
-      footer: 'Modes are stored in the plugin\'s local modes.json file and reload automatically when DSH restarts. Edits affect sessions created or switched afterward; sessions already running keep the revision they started with.',
+      footer: 'Modes are stored in the plugin\'s local modes.json file and compaction settings in compaction.json (inherited from the host until customized); both reload automatically when DSH restarts. Edits affect sessions created or switched afterward; sessions already running keep the revision they started with.',
       hostToolFallback: 'A tool registered by the Host or another plugin.',
+      compactionTitle: 'Long-conversation compaction',
+      compactionIntro: 'Adjust the compaction policy used by custom modes created by this plugin. It inherits the host settings by default; saving overrides them only for these custom modes, not built-in modes.',
+      compactionOpen: 'Adjust compaction',
+      compactionCurrentSource: 'Current source: {source}',
+      'compactionSource.plugin': 'Plugin override',
+      'compactionSource.host': 'Inherits host',
+      'compactionSource.default': 'Library defaults',
+      compactionThresholdShort: 'Threshold',
+      compactionHeadroomShort: 'Headroom',
+      compactionMaxTokensShort: 'Summary cap',
+      compactionRetentionShort: 'Retain',
+      compactionAutoShort: 'Auto compaction',
+      compactionSummaryModelShort: 'Summary model',
+      compactionOn: 'On',
+      compactionOff: 'Off',
+      compactionInheritModel: 'Follow conversation model',
+      compactionRetainTokensValue: '{value} tokens',
+      compactionRetainRatioValue: 'ratio {value}',
+      compactionLoadWarning: 'Saved compaction settings could not be loaded: {message}',
+      compactionEditorTitle: 'Compaction settings',
+      compactionEditorIntro: 'Choose when custom modes compact long conversations, how much recent context stays verbatim, and which model writes summaries. Saving reloads all custom modes; sessions already running keep their current revision.',
+      compactionSectionTrigger: 'Trigger and budgets',
+      compactionSectionTriggerDesc: 'Decide when compaction starts and how many tokens to reserve for routed output and summaries.',
+      compactionAutoLabel: 'Enable automatic compaction (auto)',
+      compactionAutoHint: 'When off, step-boundary pressure compaction and overflow recovery are disabled; /compact remains available manually.',
+      compactionThresholdLabel: 'Trigger threshold ratio (thresholdRatio)',
+      compactionThresholdHint: 'Between 0 (exclusive) and 1 (inclusive); defaults to 0.8. Threshold tokens = min(window × ratio, window − output reservation − headroomTokens).',
+      compactionHeadroomLabel: 'Extra pressure headroom (headroomTokens)',
+      compactionHeadroomHint: 'Non-negative integer tokens; defaults to 65536. Extra room kept beyond the routed output reservation.',
+      compactionMaxTokensLabel: 'Summary output cap (maxTokens)',
+      compactionMaxTokensHint: 'Positive integer tokens; defaults to headroomTokens. Caps each summarization request output, including provider-counted reasoning tokens.',
+      compactionSectionRetention: 'Recent context retention',
+      compactionSectionRetentionDesc: 'Budget of recent conversation kept verbatim during compaction; choose either a ratio or a fixed token count.',
+      compactionRetainModeLabel: 'Retention mode',
+      compactionRetainModeRatio: 'Fraction of context (retainRatio)',
+      compactionRetainModeTokens: 'Fixed token budget (retainTokens)',
+      compactionRetainRatioLabel: 'Retention ratio (retainRatio)',
+      compactionRetainRatioHint: 'Between 0 (exclusive) and 1 (inclusive); defaults to 0.16 and must be less than the resolved threshold ratio.',
+      compactionRetainTokensLabel: 'Retention tokens (retainTokens)',
+      compactionRetainTokensHint: 'Non-negative integer. At runtime it must stay below the model\'s resolved threshold.',
+      compactionSectionSummary: 'Summarization model',
+      compactionSectionSummaryDesc: 'Set both provider and model to use a dedicated summarizer; leave both empty to follow the model that produced the latest assistant message.',
+      compactionProviderLabel: 'Summarization provider (summarizationProvider)',
+      compactionProviderPlaceholder: 'Leave empty to follow the conversation model',
+      compactionModelLabel: 'Summarization model (summarizationModel)',
+      compactionModelPlaceholder: 'Leave empty to follow the conversation model',
+      compactionSectionRetries: 'Retries and recovery',
+      compactionCompactionRetriesLabel: 'Extra compaction retries (compactionRetries)',
+      compactionCompactionRetriesHint: 'Non-negative integer; defaults to 1. Extra attempts when pressure remains above threshold after the first compaction.',
+      compactionMaxOverflowRetriesLabel: 'Overflow recovery retries (maxOverflowRetries)',
+      compactionMaxOverflowRetriesHint: 'Non-negative integer; defaults to 1. Set to 0 to disable context-overflow recovery only.',
+      compactionAdvancedTitle: 'Per-model overrides (modelPolicies, advanced)',
+      compactionAdvancedDesc: 'Optional JSON array. Each entry matches an exact provider/model route and overrides any policy fields above; leave empty or [] for no per-model overrides.',
+      compactionPoliciesLabel: 'modelPolicies JSON',
+      compactionPoliciesPlaceholder: '[\n  { "provider": "your-provider", "model": "your-model", "thresholdRatio": 0.7 }\n]',
+      compactionPoliciesHint: 'Supported fields: provider, model, thresholdRatio, headroomTokens, retainRatio / retainTokens, maxTokens, summarizationProvider / summarizationModel, compactionRetries, maxOverflowRetries. provider and model are required and each pair must be unique.',
+      compactionReset: 'Use host settings',
+      compactionResetConfirm: 'Restore host compaction settings and clear the plugin override?',
+      compactionSave: 'Save compaction settings',
+      compactionSavedNotice: 'Compaction settings were saved and applied to all custom modes.',
+      compactionResetNotice: 'Host compaction settings were restored (or library defaults when the host declares none).',
+      compactionErrThreshold: 'The trigger threshold ratio must be a number in (0, 1].',
+      compactionErrHeadroom: 'Extra pressure headroom must be a non-negative integer.',
+      compactionErrMaxTokens: 'The summary output cap must be a positive integer.',
+      compactionErrRetainRatio: 'The retention ratio must be a number in (0, 1].',
+      compactionErrRetainLessThanThreshold: 'The retention ratio must be less than the trigger threshold ratio.',
+      compactionErrRetainTokens: 'Retention tokens must be a non-negative integer.',
+      compactionErrPair: 'Summarization provider and model must both be filled in or both be empty.',
+      compactionErrRetries: 'Retry counts must be non-negative integers.',
+      compactionErrPoliciesJson: 'Per-model overrides must be valid JSON.',
+      compactionErrPoliciesArray: 'Per-model overrides must be a JSON array.',
+      'error.invalid_compaction': 'Compaction settings are invalid: {message}',
       'group.files.title': 'Files',
       'group.files.desc': 'Read, create, edit, and patch workspace files.',
       'group.search.title': 'Search',
@@ -355,6 +499,7 @@ window.__ModuleLoader__.load({
       '.dms-summary { margin: 0; color: var(--dsw-alias-label-secondary); font-size: 13px; line-height: 1.5; }',
       '.dms-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }',
       '.dms-header-copy { min-width: 0; flex: 1 1 320px; }',
+      '.dms-header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }',
       '.dms-title { margin: 0 0 6px; font-size: 20px; line-height: 1.3; font-weight: 650; letter-spacing: -0.01em; }',
       '.dms-intro { margin: 0; max-width: 76ch; color: var(--dsw-alias-label-secondary); font-size: 13.5px; }',
       '.dms-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 32px; padding: 0 12px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 8px; background: transparent; color: var(--dsw-alias-label-primary); font: inherit; font-size: 13px; font-weight: 500; line-height: 1.2; cursor: pointer; white-space: nowrap; transition: background .12s ease, border-color .12s ease, opacity .12s ease; }',
@@ -447,6 +592,19 @@ window.__ModuleLoader__.load({
       '.dms-tool-code { color: var(--dsw-alias-label-secondary); font-size: 11px; line-height: 1.4; overflow-wrap: anywhere; }',
       '.dms-tool-hint { color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 1.42; overflow-wrap: anywhere; }',
       '.dms-editor-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; padding-top: 16px; border-top: 1px solid var(--dsw-alias-border-l1); }',
+      '.dms-editor-actions .dms-btn-reset { margin-right: auto; }',
+      '.dms-compaction-heading { min-width: 0; }',
+      '.dms-badge { display: inline-flex; align-items: center; padding: 2px 8px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 999px; background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-secondary); font-size: 11.5px; line-height: 1.6; white-space: nowrap; }',
+      '.dms-badge-plugin { border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 40%, var(--dsw-alias-border-l1)); background: color-mix(in srgb, var(--dsw-alias-brand-primary) 12%, var(--dsw-alias-bg-layer-1)); color: var(--dsw-alias-label-primary); }',
+      '.dms-metrics { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 10px; color: var(--dsw-alias-label-secondary); font-size: 12.5px; }',
+      '.dms-metric { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 4px; min-width: 0; overflow-wrap: anywhere; }',
+      '.dms-metric-label { font-size: 12px; }',
+      '.dms-metric-value { color: var(--dsw-alias-label-primary); font-weight: 550; font-variant-numeric: tabular-nums; }',
+      '.dms-form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; min-width: 0; }',
+      '.dms-field-wide { grid-column: 1 / -1; }',
+      '.dms-checkrow { display: inline-flex; align-items: flex-start; gap: 8px; cursor: pointer; }',
+      '.dms-checkrow .dms-checkbox { margin-top: 2px; }',
+      '.dms-checkcopy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }',
       '.dms-editor-error { margin: 0; }',
       '.dms-footer { margin: 0; color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 1.55; overflow-wrap: anywhere; }',
       '@media (max-width: 560px) { .dms-header { gap: 10px; } .dms-title { font-size: 18px; } .dms-card { padding: 13px; } .dms-group { padding: 10px; } .dms-tool-grid { grid-template-columns: 1fr; } .dms-card-actions { justify-content: flex-start; } .dms-editor-actions { justify-content: stretch; } .dms-editor-actions .dms-btn { flex: 1 1 130px; } }',
@@ -811,6 +969,469 @@ window.__ModuleLoader__.load({
       )
     }
 
+    function formNumber(value) {
+      const text = String(value).trim()
+      if (text === '') return NaN
+      const number = Number(text)
+      return Number.isFinite(number) ? number : NaN
+    }
+
+    function CompactionCard({ compaction, t, onOpen, disabled }) {
+      const config = compaction.config
+      const source = t('compactionSource.' + compaction.source)
+      const retention = config.retainTokens !== undefined
+        ? t('compactionRetainTokensValue', { value: config.retainTokens })
+        : t('compactionRetainRatioValue', { value: config.retainRatio })
+      const summaryModel = config.summarizationProvider && config.summarizationModel
+        ? config.summarizationProvider + ' / ' + config.summarizationModel
+        : t('compactionInheritModel')
+      return h('section', { className: 'dms-card dms-compaction-card', 'aria-labelledby': 'dms-compaction-title' },
+        h('div', { className: 'dms-card-head' },
+          h('div', { className: 'dms-compaction-heading' },
+            h('h4', { className: 'dms-card-title', id: 'dms-compaction-title' }, t('compactionTitle')),
+            h('p', { className: 'dms-card-desc' }, t('compactionIntro')),
+          ),
+          h('span', { className: 'dms-badge' + (compaction.source === 'plugin' ? ' dms-badge-plugin' : '') }, source),
+        ),
+        h('div', { className: 'dms-metrics' },
+          h('span', { className: 'dms-metric' },
+            h('span', { className: 'dms-metric-label' }, t('compactionThresholdShort')),
+            h('span', { className: 'dms-metric-value' }, String(config.thresholdRatio)),
+          ),
+          h('span', { className: 'dms-metric' },
+            h('span', { className: 'dms-metric-label' }, t('compactionHeadroomShort')),
+            h('span', { className: 'dms-metric-value' }, String(config.headroomTokens)),
+          ),
+          h('span', { className: 'dms-metric' },
+            h('span', { className: 'dms-metric-label' }, t('compactionMaxTokensShort')),
+            h('span', { className: 'dms-metric-value' }, String(config.maxTokens)),
+          ),
+          h('span', { className: 'dms-metric' },
+            h('span', { className: 'dms-metric-label' }, t('compactionRetentionShort')),
+            h('span', { className: 'dms-metric-value' }, retention),
+          ),
+          h('span', { className: 'dms-metric' },
+            h('span', { className: 'dms-metric-label' }, t('compactionAutoShort')),
+            h('span', { className: 'dms-metric-value' }, config.auto ? t('compactionOn') : t('compactionOff')),
+          ),
+          h('span', { className: 'dms-metric' },
+            h('span', { className: 'dms-metric-label' }, t('compactionSummaryModelShort')),
+            h('span', { className: 'dms-metric-value' }, summaryModel),
+          ),
+        ),
+        compaction.loadWarning
+          ? h(Notice, { kind: 'warn', text: t('compactionLoadWarning', { message: compaction.loadWarning }) })
+          : null,
+        h('div', { className: 'dms-card-actions' },
+          h('button', { type: 'button', className: 'dms-btn', onClick: onOpen, disabled }, h(SlidersIcon), t('compactionOpen')),
+        ),
+      )
+    }
+
+    function CompactionNumberField({ id, label, hint, value, onChange, min, max, step, disabled }) {
+      return h('div', { className: 'dms-field' },
+        h('label', { className: 'dms-label', htmlFor: id }, label),
+        h('input', {
+          id,
+          className: 'dms-input',
+          type: 'number',
+          value,
+          onChange: event => onChange(event.target.value),
+          min,
+          max,
+          step,
+          inputMode: 'decimal',
+          autoComplete: 'off',
+          disabled,
+        }),
+        h('p', { className: 'dms-hint' }, hint),
+      )
+    }
+
+    function CompactionEditor({ compaction, t, onCancel, onSaved }) {
+      const initial = compaction.config
+      const initialRetentionMode = initial.retainTokens !== undefined ? 'tokens' : 'ratio'
+      const [autoEnabled, setAutoEnabled] = useState(initial.auto !== false)
+      const [thresholdRatio, setThresholdRatio] = useState(String(initial.thresholdRatio))
+      const [headroomTokens, setHeadroomTokens] = useState(String(initial.headroomTokens))
+      const [maxTokens, setMaxTokens] = useState(String(initial.maxTokens))
+      const [retentionMode, setRetentionMode] = useState(initialRetentionMode)
+      const [retainRatio, setRetainRatio] = useState(String(initial.retainRatio ?? 0.16))
+      const [retainTokens, setRetainTokens] = useState(initial.retainTokens === undefined ? '' : String(initial.retainTokens))
+      const [compactionRetries, setCompactionRetries] = useState(String(initial.compactionRetries))
+      const [maxOverflowRetries, setMaxOverflowRetries] = useState(String(initial.maxOverflowRetries))
+      const [provider, setProvider] = useState(initial.summarizationProvider || '')
+      const [model, setModel] = useState(initial.summarizationModel || '')
+      const [policiesText, setPoliciesText] = useState(JSON.stringify(initial.modelPolicies || [], null, 2))
+      const [saving, setSaving] = useState(false)
+      const [error, setError] = useState(null)
+      const ids = useId()
+      const thresholdId = ids + '-threshold'
+      const headroomId = ids + '-headroom'
+      const maxTokensId = ids + '-max-tokens'
+      const autoId = ids + '-auto'
+      const retentionModeId = ids + '-retention-mode'
+      const retainRatioId = ids + '-retain-ratio'
+      const retainTokensId = ids + '-retain-tokens'
+      const compactionRetriesId = ids + '-compaction-retries'
+      const maxOverflowRetriesId = ids + '-overflow-retries'
+      const providerId = ids + '-provider'
+      const modelId = ids + '-model'
+      const policiesId = ids + '-policies'
+
+      const baselineSnapshot = JSON.stringify([
+        initial.auto !== false,
+        String(initial.thresholdRatio),
+        String(initial.headroomTokens),
+        String(initial.maxTokens),
+        initialRetentionMode,
+        String(initial.retainRatio ?? 0.16),
+        initial.retainTokens === undefined ? '' : String(initial.retainTokens),
+        String(initial.compactionRetries),
+        String(initial.maxOverflowRetries),
+        initial.summarizationProvider || '',
+        initial.summarizationModel || '',
+        JSON.stringify(initial.modelPolicies || [], null, 2),
+      ])
+      const currentSnapshot = JSON.stringify([
+        autoEnabled,
+        thresholdRatio,
+        headroomTokens,
+        maxTokens,
+        retentionMode,
+        retainRatio,
+        retainTokens,
+        compactionRetries,
+        maxOverflowRetries,
+        provider,
+        model,
+        policiesText,
+      ])
+
+      function requestCancel() {
+        if (saving) return
+        if (currentSnapshot !== baselineSnapshot && !window.confirm(t('discardConfirm'))) return
+        onCancel()
+      }
+
+      function fail(key, field) {
+        setError({ text: t(key), field })
+      }
+
+      async function submit(event) {
+        event.preventDefault()
+        if (saving) return
+        const threshold = formNumber(thresholdRatio)
+        if (!Number.isFinite(threshold) || threshold <= 0 || threshold > 1) {
+          fail('compactionErrThreshold', 'thresholdRatio')
+          return
+        }
+        const headroom = formNumber(headroomTokens)
+        if (!Number.isInteger(headroom) || headroom < 0) {
+          fail('compactionErrHeadroom', 'headroomTokens')
+          return
+        }
+        const maxOutput = formNumber(maxTokens)
+        if (!Number.isInteger(maxOutput) || maxOutput <= 0) {
+          fail('compactionErrMaxTokens', 'maxTokens')
+          return
+        }
+        let ratioValue
+        let tokensValue
+        if (retentionMode === 'ratio') {
+          ratioValue = formNumber(retainRatio)
+          if (!Number.isFinite(ratioValue) || ratioValue <= 0 || ratioValue > 1) {
+            fail('compactionErrRetainRatio', 'retainRatio')
+            return
+          }
+          if (ratioValue >= threshold) {
+            fail('compactionErrRetainLessThanThreshold', 'retainRatio')
+            return
+          }
+        } else {
+          tokensValue = formNumber(retainTokens)
+          if (!Number.isInteger(tokensValue) || tokensValue < 0) {
+            fail('compactionErrRetainTokens', 'retainTokens')
+            return
+          }
+        }
+        const retries = formNumber(compactionRetries)
+        if (!Number.isInteger(retries) || retries < 0) {
+          fail('compactionErrRetries', 'compactionRetries')
+          return
+        }
+        const overflowRetries = formNumber(maxOverflowRetries)
+        if (!Number.isInteger(overflowRetries) || overflowRetries < 0) {
+          fail('compactionErrRetries', 'maxOverflowRetries')
+          return
+        }
+        const providerText = provider.trim()
+        const modelText = model.trim()
+        if ((providerText === '') !== (modelText === '')) {
+          fail('compactionErrPair', 'summarizationProvider')
+          return
+        }
+        let modelPolicies
+        const policiesRaw = policiesText.trim()
+        try {
+          modelPolicies = policiesRaw === '' ? [] : JSON.parse(policiesRaw)
+        } catch {
+          fail('compactionErrPoliciesJson', 'modelPolicies')
+          return
+        }
+        if (!Array.isArray(modelPolicies)) {
+          fail('compactionErrPoliciesArray', 'modelPolicies')
+          return
+        }
+        const config = {
+          thresholdRatio: threshold,
+          headroomTokens: headroom,
+          maxTokens: maxOutput,
+          ...(retentionMode === 'ratio' ? { retainRatio: ratioValue } : { retainTokens: tokensValue }),
+          summarizationProvider: providerText,
+          summarizationModel: modelText,
+          compactionRetries: retries,
+          maxOverflowRetries: overflowRetries,
+          modelPolicies,
+          auto: autoEnabled,
+        }
+        setSaving(true)
+        setError(null)
+        try {
+          const data = await apiCall({ action: 'save-compaction', config })
+          onSaved(data, t('compactionSavedNotice'))
+        } catch (caught) {
+          const field = caught && typeof caught.field === 'string' && caught.field !== '' ? caught.field : undefined
+          setError({ text: localizeError(t, caught), ...(field === undefined ? {} : { field }) })
+          setSaving(false)
+        }
+      }
+
+      async function resetCompaction() {
+        if (saving) return
+        if (!window.confirm(t('compactionResetConfirm'))) return
+        setSaving(true)
+        setError(null)
+        try {
+          const data = await apiCall({ action: 'reset-compaction' })
+          onSaved(data, t('compactionResetNotice'))
+        } catch (caught) {
+          const field = caught && typeof caught.field === 'string' && caught.field !== '' ? caught.field : undefined
+          setError({ text: localizeError(t, caught), ...(field === undefined ? {} : { field }) })
+          setSaving(false)
+        }
+      }
+
+      return h('div', { className: 'dms-stack' },
+        h('style', null, CSS),
+        h('button', { type: 'button', className: 'dms-back', onClick: requestCancel, disabled: saving }, '← ', t('backToList')),
+        h('section', { className: 'dms-card dms-editor', 'aria-labelledby': 'dms-compaction-editor-title' },
+          h('div', { className: 'dms-editor-head' },
+            h('h3', { className: 'dms-editor-title', id: 'dms-compaction-editor-title' }, t('compactionEditorTitle')),
+            h('p', { className: 'dms-editor-intro' }, t('compactionEditorIntro')),
+            h('p', { className: 'dms-hint' }, t('compactionCurrentSource', { source: t('compactionSource.' + compaction.source) })),
+          ),
+          compaction.loadWarning
+            ? h(Notice, { kind: 'warn', text: t('compactionLoadWarning', { message: compaction.loadWarning }) })
+            : null,
+          h('form', { className: 'dms-form', onSubmit: submit, noValidate: true },
+            h('fieldset', { className: 'dms-group' },
+              h('legend', { className: 'dms-group-legend' },
+                h('span', { className: 'dms-group-title' }, t('compactionSectionTrigger')),
+                h('span', { className: 'dms-group-desc' }, t('compactionSectionTriggerDesc')),
+              ),
+              h('div', { className: 'dms-form-grid' },
+                h('div', { className: 'dms-field dms-field-wide' },
+                  h('label', { className: 'dms-checkrow', htmlFor: autoId },
+                    h('input', {
+                      id: autoId,
+                      type: 'checkbox',
+                      className: 'dms-checkbox',
+                      checked: autoEnabled,
+                      onChange: event => setAutoEnabled(event.target.checked),
+                      disabled: saving,
+                    }),
+                    h('span', { className: 'dms-checkcopy' },
+                      h('span', { className: 'dms-label' }, t('compactionAutoLabel')),
+                      h('span', { className: 'dms-hint' }, t('compactionAutoHint')),
+                    ),
+                  ),
+                ),
+                h(CompactionNumberField, {
+                  id: thresholdId,
+                  label: t('compactionThresholdLabel'),
+                  hint: t('compactionThresholdHint'),
+                  value: thresholdRatio,
+                  onChange: setThresholdRatio,
+                  min: '0',
+                  max: '1',
+                  step: '0.01',
+                  disabled: saving,
+                }),
+                h(CompactionNumberField, {
+                  id: headroomId,
+                  label: t('compactionHeadroomLabel'),
+                  hint: t('compactionHeadroomHint'),
+                  value: headroomTokens,
+                  onChange: setHeadroomTokens,
+                  min: '0',
+                  step: '1',
+                  disabled: saving,
+                }),
+                h(CompactionNumberField, {
+                  id: maxTokensId,
+                  label: t('compactionMaxTokensLabel'),
+                  hint: t('compactionMaxTokensHint'),
+                  value: maxTokens,
+                  onChange: setMaxTokens,
+                  min: '1',
+                  step: '1',
+                  disabled: saving,
+                }),
+              ),
+            ),
+            h('fieldset', { className: 'dms-group' },
+              h('legend', { className: 'dms-group-legend' },
+                h('span', { className: 'dms-group-title' }, t('compactionSectionRetention')),
+                h('span', { className: 'dms-group-desc' }, t('compactionSectionRetentionDesc')),
+              ),
+              h('div', { className: 'dms-form-grid' },
+                h('div', { className: 'dms-field' },
+                  h('label', { className: 'dms-label', htmlFor: retentionModeId }, t('compactionRetainModeLabel')),
+                  h('select', {
+                    id: retentionModeId,
+                    className: 'dms-input',
+                    value: retentionMode,
+                    onChange: event => setRetentionMode(event.target.value),
+                    disabled: saving,
+                  },
+                    h('option', { value: 'ratio' }, t('compactionRetainModeRatio')),
+                    h('option', { value: 'tokens' }, t('compactionRetainModeTokens')),
+                  ),
+                ),
+                retentionMode === 'ratio'
+                  ? h(CompactionNumberField, {
+                    id: retainRatioId,
+                    label: t('compactionRetainRatioLabel'),
+                    hint: t('compactionRetainRatioHint'),
+                    value: retainRatio,
+                    onChange: setRetainRatio,
+                    min: '0',
+                    max: '1',
+                    step: '0.01',
+                    disabled: saving,
+                  })
+                  : h(CompactionNumberField, {
+                    id: retainTokensId,
+                    label: t('compactionRetainTokensLabel'),
+                    hint: t('compactionRetainTokensHint'),
+                    value: retainTokens,
+                    onChange: setRetainTokens,
+                    min: '0',
+                    step: '1',
+                    disabled: saving,
+                  }),
+              ),
+            ),
+            h('fieldset', { className: 'dms-group' },
+              h('legend', { className: 'dms-group-legend' },
+                h('span', { className: 'dms-group-title' }, t('compactionSectionSummary')),
+                h('span', { className: 'dms-group-desc' }, t('compactionSectionSummaryDesc')),
+              ),
+              h('div', { className: 'dms-form-grid' },
+                h('div', { className: 'dms-field' },
+                  h('label', { className: 'dms-label', htmlFor: providerId }, t('compactionProviderLabel')),
+                  h('input', {
+                    id: providerId,
+                    className: 'dms-input',
+                    type: 'text',
+                    value: provider,
+                    onChange: event => setProvider(event.target.value),
+                    placeholder: t('compactionProviderPlaceholder'),
+                    autoComplete: 'off',
+                    spellCheck: false,
+                    disabled: saving,
+                  }),
+                ),
+                h('div', { className: 'dms-field' },
+                  h('label', { className: 'dms-label', htmlFor: modelId }, t('compactionModelLabel')),
+                  h('input', {
+                    id: modelId,
+                    className: 'dms-input',
+                    type: 'text',
+                    value: model,
+                    onChange: event => setModel(event.target.value),
+                    placeholder: t('compactionModelPlaceholder'),
+                    autoComplete: 'off',
+                    spellCheck: false,
+                    disabled: saving,
+                  }),
+                ),
+              ),
+            ),
+            h('fieldset', { className: 'dms-group' },
+              h('legend', { className: 'dms-group-legend' },
+                h('span', { className: 'dms-group-title' }, t('compactionSectionRetries')),
+              ),
+              h('div', { className: 'dms-form-grid' },
+                h(CompactionNumberField, {
+                  id: compactionRetriesId,
+                  label: t('compactionCompactionRetriesLabel'),
+                  hint: t('compactionCompactionRetriesHint'),
+                  value: compactionRetries,
+                  onChange: setCompactionRetries,
+                  min: '0',
+                  step: '1',
+                  disabled: saving,
+                }),
+                h(CompactionNumberField, {
+                  id: maxOverflowRetriesId,
+                  label: t('compactionMaxOverflowRetriesLabel'),
+                  hint: t('compactionMaxOverflowRetriesHint'),
+                  value: maxOverflowRetries,
+                  onChange: setMaxOverflowRetries,
+                  min: '0',
+                  step: '1',
+                  disabled: saving,
+                }),
+              ),
+            ),
+            h('details', { className: 'dms-host-extras' },
+              h('summary', { className: 'dms-host-summary' },
+                h('span', { className: 'dms-group-title' }, t('compactionAdvancedTitle')),
+                h('span', { className: 'dms-group-desc' }, t('compactionAdvancedDesc')),
+              ),
+              h('div', { className: 'dms-host-body' },
+                h('div', { className: 'dms-field' },
+                  h('label', { className: 'dms-label', htmlFor: policiesId }, t('compactionPoliciesLabel')),
+                  h('textarea', {
+                    id: policiesId,
+                    className: 'dms-input dms-textarea',
+                    value: policiesText,
+                    onChange: event => setPoliciesText(event.target.value),
+                    placeholder: t('compactionPoliciesPlaceholder'),
+                    rows: 6,
+                    autoComplete: 'off',
+                    spellCheck: false,
+                    disabled: saving,
+                  }),
+                  h('p', { className: 'dms-hint' }, t('compactionPoliciesHint')),
+                ),
+              ),
+            ),
+            error ? h(Notice, { kind: 'error', text: error.text }) : null,
+            h('div', { className: 'dms-editor-actions' },
+              compaction.hasOverride
+                ? h('button', { type: 'button', className: 'dms-btn dms-btn-reset', onClick: () => { void resetCompaction() }, disabled: saving }, t('compactionReset'))
+                : null,
+              h('button', { type: 'button', className: 'dms-btn', onClick: requestCancel, disabled: saving }, t('cancel')),
+              h('button', { type: 'submit', className: 'dms-btn dms-btn-primary', disabled: saving }, saving ? t('saving') : t('compactionSave')),
+            ),
+          ),
+        ),
+      )
+    }
+
     function PageView({ t }) {
       const [state, setState] = useState(null)
       const [loading, setLoading] = useState(true)
@@ -820,8 +1441,10 @@ window.__ModuleLoader__.load({
       const [deleting, setDeleting] = useState(false)
       const [deleteError, setDeleteError] = useState(null)
       const [notice, setNotice] = useState(null)
+      const [compactionOpen, setCompactionOpen] = useState(false)
       const aliveRef = useRef(true)
       const newModeRef = useRef(null)
+      const compactionTriggerRef = useRef(null)
       const cancelDeleteRef = useRef(null)
       const deleteTriggerRef = useRef(null)
       const editorReturnFocusRef = useRef(null)
@@ -862,6 +1485,7 @@ window.__ModuleLoader__.load({
         setNotice(null)
         setPendingDelete(null)
         setDeleteError(null)
+        setCompactionOpen(false)
         setEditor({ mode })
       }
 
@@ -881,6 +1505,27 @@ window.__ModuleLoader__.load({
         setPendingDelete(null)
         setNotice({ kind: 'success', text: message + repairNotice })
         setTimeout(() => newModeRef.current?.focus(), 0)
+      }
+
+      function openCompaction() {
+        setNotice(null)
+        setPendingDelete(null)
+        setDeleteError(null)
+        setEditor(null)
+        setCompactionOpen(true)
+      }
+
+      function closeCompaction() {
+        setCompactionOpen(false)
+        setTimeout(() => compactionTriggerRef.current?.focus(), 0)
+      }
+
+      function handleCompactionSaved(data, message) {
+        setState(data.state)
+        setCompactionOpen(false)
+        setPendingDelete(null)
+        setNotice({ kind: 'success', text: message })
+        setTimeout(() => compactionTriggerRef.current?.focus(), 0)
       }
 
       function cancelDelete() {
@@ -909,6 +1554,16 @@ window.__ModuleLoader__.load({
         }
       }
 
+      if (compactionOpen && state && state.compaction) {
+        return h(CompactionEditor, {
+          key: 'compaction',
+          compaction: state.compaction,
+          t,
+          onCancel: closeCompaction,
+          onSaved: handleCompactionSaved,
+        })
+      }
+
       if (editor) {
         return h(ModeEditor, {
           key: editor.mode ? editor.mode.id : 'new',
@@ -932,9 +1587,17 @@ window.__ModuleLoader__.load({
             h('h3', { className: 'dms-title' }, t('heading')),
             h('p', { className: 'dms-intro' }, t('intro')),
           ),
-          state ? h('button', { ref: newModeRef, type: 'button', className: 'dms-btn dms-btn-primary', onClick: event => openEditor(null, event.currentTarget) },
-            h(PlusIcon),
-            t('newMode'),
+          state ? h('div', { className: 'dms-header-actions' },
+            state.compaction ? h('button', {
+              ref: compactionTriggerRef,
+              type: 'button',
+              className: 'dms-btn',
+              onClick: openCompaction,
+            }, h(SlidersIcon), t('compactionOpen')) : null,
+            h('button', { ref: newModeRef, type: 'button', className: 'dms-btn dms-btn-primary', onClick: event => openEditor(null, event.currentTarget) },
+              h(PlusIcon),
+              t('newMode'),
+            ),
           ) : null,
         ),
         notice ? h(Notice, { kind: notice.kind, text: notice.text, onDismiss: () => setNotice(null), t }) : null,
@@ -942,6 +1605,12 @@ window.__ModuleLoader__.load({
         state && state.loadWarnings && state.loadWarnings.length > 0 ? h('div', { className: 'dms-stack' },
           state.loadWarnings.map((warning, index) => h(Notice, { key: index, kind: 'warn', text: t('storedWarning', { message: warning }) })),
         ) : null,
+        state && state.compaction ? h(CompactionCard, {
+          compaction: state.compaction,
+          t,
+          onOpen: openCompaction,
+          disabled: deleting,
+        }) : null,
         loading && !state ? h('div', { className: 'dms-card dms-state', role: 'status' },
           h('div', { className: 'dms-loadbar', role: 'progressbar', 'aria-label': t('loading') }),
           h('p', { className: 'dms-state-body' }, t('loading')),

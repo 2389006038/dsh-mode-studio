@@ -7,8 +7,11 @@ import {
   getCatalog,
   getDefaultTools,
   getManagedToolNames,
+  mirrorCompactionConfig,
+  presetCompactionConfig,
   TOOL_GROUPS,
 } from '../lib/catalog.js'
+import { inject } from '../index.js'
 
 const names = rows => rows.map(row => row.id)
 
@@ -138,6 +141,65 @@ test('compaction follows the host configuration when provided', () => {
     .find(item => item.id === 'compaction')
     .config.find(item => item.id === 'compaction-basic')
   assert.equal('config' in plainRow, false)
+})
+
+test('compaction settings are mirrored from a loaded preset declaration', () => {
+  const entries = [
+    {
+      options: {
+        name: '@deepseek-ai/dsh-agent-preset',
+        config: {
+          id: 'custom-first',
+          plugins: [{ id: 'persona', name: '@deepseek-ai/dsh-persona' }],
+        },
+      },
+    },
+    {
+      options: {
+        name: '@deepseek-ai/dsh-agent-preset',
+        config: {
+          id: 'standard',
+          plugins: [
+            {
+              id: 'compaction',
+              name: 'cordis:group',
+              group: true,
+              isolate: { compaction: true, toolResultPruner: true },
+              config: [
+                {
+                  id: 'compaction-basic',
+                  name: '@deepseek-ai/dsh-compaction-basic',
+                  config: {
+                    headroomTokens: 16384,
+                    maxTokens: 8192,
+                    summarizationProvider: 'host-provider',
+                    summarizationModel: 'host-model',
+                    unknownKey: 'dropped',
+                  },
+                },
+                { id: 'command-compact', name: '@deepseek-ai/dsh-command-compact' },
+              ],
+            },
+          ],
+        },
+      },
+    },
+  ]
+  const mirrored = presetCompactionConfig(entries, ['custom-first', 'standard'])
+  assert.deepEqual(mirrored, {
+    headroomTokens: 16384,
+    maxTokens: 8192,
+    summarizationProvider: 'host-provider',
+    summarizationModel: 'host-model',
+  })
+  mirrored.maxTokens = 1
+  assert.equal(presetCompactionConfig(entries, ['standard']).maxTokens, 8192)
+  assert.equal(presetCompactionConfig([], ['standard']), undefined)
+  assert.equal(mirrorCompactionConfig({ unknownKey: 1 }), undefined)
+})
+
+test('host plugin does not wait for a root compaction service', () => {
+  assert.equal(inject.includes('compaction'), false)
 })
 
 test('catalog groups map to all managed tools', () => {
