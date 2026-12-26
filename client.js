@@ -1,11 +1,11 @@
 window.__ModuleLoader__.load({
-  id: '@local/dsh-mode-studio',
+  id: 'dsh-mode-studio',
   factory(require) {
     const React = require('react')
     const h = React.createElement
     const { useEffect, useId, useMemo, useRef, useState } = React
 
-    const PACKAGE_NAME = '@local/dsh-mode-studio'
+    const PACKAGE_NAME = 'dsh-mode-studio'
     const API_PATH = '/api/modeStudio'
     const LOCALE_NS = 'modeStudio'
 

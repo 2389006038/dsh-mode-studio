@@ -112,6 +112,34 @@ test('definition is plain JSON and keeps caller metadata', () => {
   assert.equal(definition.description, '自定义 Agent 模式 · ' + mode.tools.length + ' 个工具')
 })
 
+test('compaction follows the host configuration when provided', () => {
+  const host = {
+    thresholdRatio: 0.8,
+    headroomTokens: 16384,
+    maxTokens: 8192,
+    summarizationProvider: 'host-provider',
+    summarizationModel: 'host-model',
+    modelPolicies: [{ provider: 'p', model: 'm', maxTokens: 4096 }],
+    auto: true,
+  }
+  const definition = buildPresetDefinition({
+    id: 'ms-compact-a1b2', name: 'Compact', tools: [],
+  }, { platform: 'win32', compaction: host })
+  const row = definition.plugins
+    .find(item => item.id === 'compaction')
+    .config.find(item => item.id === 'compaction-basic')
+  assert.deepEqual(row.config, host)
+  assert.notEqual(row.config, host)
+  row.config.maxTokens = 1
+  assert.equal(host.maxTokens, 8192)
+
+  const plain = buildPresetDefinition({ id: 'ms-plain-a1b2', name: 'Plain', tools: [] }, { platform: 'win32' })
+  const plainRow = plain.plugins
+    .find(item => item.id === 'compaction')
+    .config.find(item => item.id === 'compaction-basic')
+  assert.equal('config' in plainRow, false)
+})
+
 test('catalog groups map to all managed tools', () => {
   const grouped = getCatalog('win32').flatMap(group => group.tools)
   assert.deepEqual(grouped, getManagedToolNames('win32'))

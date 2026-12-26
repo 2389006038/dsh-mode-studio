@@ -20,6 +20,41 @@ const ID_PATTERN = /^ms-[a-z0-9]+(?:-[a-z0-9]+)*$/
 const DATA_DIR = fileURLToPath(new URL('./data/', import.meta.url))
 const DATA_FILE = path.join(DATA_DIR, 'modes.json')
 
+const COMPACTION_CONFIG_KEYS = [
+  'thresholdRatio',
+  'headroomTokens',
+  'retainRatio',
+  'retainTokens',
+  'summarizationProvider',
+  'summarizationModel',
+  'maxTokens',
+  'compactionRetries',
+  'maxOverflowRetries',
+  'modelPolicies',
+  'auto',
+]
+
+/**
+ * Read the Host compaction backend's resolved configuration as plain data.
+ *
+ * Generated presets isolate their own compaction group, so without this copy
+ * they ignore the deployment's compaction settings (for example a profile
+ * patch on the root `compaction-basic` row) and fall back to library
+ * defaults. Unknown keys are dropped to stay valid for compaction-basic.
+ * @param {object} ctx Plugin context on the Host tree.
+ * @returns {object | undefined} Settings to forward, or undefined when the
+ *   Host mounts no compatible compaction configuration.
+ */
+function hostCompactionConfig(ctx) {
+  const config = ctx.get('compaction')?.config
+  if (typeof config !== 'object' || config === null) return undefined
+  const mirrored = {}
+  for (const key of COMPACTION_CONFIG_KEYS) {
+    if (config[key] !== undefined) mirrored[key] = structuredClone(config[key])
+  }
+  return Object.keys(mirrored).length === 0 ? undefined : mirrored
+}
+
 class StudioError extends Error {
   constructor(code, message, status = 400, field) {
     super(message)
@@ -233,7 +268,11 @@ export async function apply(ctx) {
   }
 
   async function registerMode(mode) {
-    const def = buildPresetDefinition(mode, { platform, order: mode.order })
+    const def = buildPresetDefinition(mode, {
+      platform,
+      order: mode.order,
+      compaction: hostCompactionConfig(ctx),
+    })
     const dispose = await ctx.agentPresets.register(def)
     const snapshot = { ...mode, tools: [...mode.tools] }
     registrations.set(mode.id, { dispose, def, mode: snapshot })

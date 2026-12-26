@@ -19,7 +19,7 @@ const ReactStub = {
 }
 
 test('client module registers the bundle config slot and both locale dictionaries', () => {
-  assert.equal(definition.id, '@local/dsh-mode-studio')
+  assert.equal(definition.id, 'dsh-mode-studio')
   let registered
   let locale
   const plugin = definition.factory(() => ReactStub)
@@ -48,7 +48,7 @@ test('client module registers the bundle config slot and both locale dictionarie
   assert.equal(locale.ns, 'modeStudio')
   assert.deepEqual(Object.keys(locale.dicts).sort(), ['en', 'zh'])
   assert.equal(registered.options.name, 'plugins.bundle.config')
-  assert.equal(registered.options.key, '@local/dsh-mode-studio')
+  assert.equal(registered.options.key, 'dsh-mode-studio')
   assert.equal(typeof registered.component, 'function')
 
   const zhKeys = Object.keys(locale.dicts.zh).sort()
