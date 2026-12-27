@@ -1,6 +1,7 @@
 /** Host half of Agent Mode Studio: durable modes, live presets and their API. */
 import { randomBytes } from 'node:crypto'
 import { copyFile, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { createRequire } from 'node:module'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
@@ -15,9 +16,11 @@ import {
 import {
   COMPACTION_STORE_VERSION,
   CompactionConfigError,
+  migrateCompactionConfig,
   normalizeCompactionConfig,
   resolveEffectiveCompaction,
 } from './lib/compaction.js'
+import { createSummaryFallbackWrapper } from './lib/fallback.js'
 
 export const name = 'mode-studio'
 export const inject = ['agentPresets', 'tools', 'agents', 'connection']
@@ -29,6 +32,65 @@ const DATA_DIR = fileURLToPath(new URL('./data/', import.meta.url))
 const DATA_FILE = path.join(DATA_DIR, 'modes.json')
 const COMPACTION_FILE = path.join(DATA_DIR, 'compaction.json')
 
+const LEGACY_CAPABILITIES = Object.freeze({ workflow: true, compactionSchema: 'v1' })
+
+function versionAtLeast(version, wantedMajor, wantedMinor, wantedPatch) {
+  const match = /^(\d+)\.(\d+)\.(\d+)/.exec(version)
+  if (match === null) return false
+  const major = Number(match[1])
+  const minor = Number(match[2])
+  const patch = Number(match[3])
+  if (major !== wantedMajor) return major > wantedMajor
+  if (minor !== wantedMinor) return minor > wantedMinor
+  return patch >= wantedPatch
+}
+
+/**
+ * Detect which DSH feature generation this Host was started with.
+ *
+ * `ctx.baseUrl` is the active profile directory, so resolving from it reads
+ * the exact package set the Host loaded. DSH 0.4 removed the workflow packages
+ * and changed the compaction-basic schema; older versions keep both. If the
+ * probe itself is unavailable, keep the legacy behavior so a working older
+ * Host never loses tools or compaction forwarding.
+ * @param {object} ctx Plugin context on the Host tree.
+ * @param {{ warn?: (message: string) => void }} [logger]
+ * @returns {Promise<{ workflow: boolean, compactionSchema: 'v1' | 'v2' }>}
+ */
+async function detectCapabilities(ctx, logger) {
+  try {
+    const baseUrl = ctx.baseUrl
+    const href = typeof baseUrl === 'string' ? baseUrl : baseUrl?.href
+    if (typeof href !== 'string' || href === '') return { ...LEGACY_CAPABILITIES }
+    const fromHost = createRequire(new URL('./', href))
+    const resolvePackageJson = name => fromHost.resolve(`${name}/package.json`)
+    let version
+    for (const pkg of ['@deepseek-ai/dsh-compaction-basic', '@deepseek-ai/dsh']) {
+      try {
+        const parsed = JSON.parse(await readFile(resolvePackageJson(pkg), 'utf8'))
+        if (typeof parsed?.version === 'string') {
+          version = parsed.version
+          break
+        }
+      } catch {
+        // Try the next package before falling back to legacy capabilities.
+      }
+    }
+    const compactionSchema = typeof version === 'string' && versionAtLeast(version, 0, 4, 0) ? 'v2' : 'v1'
+    let workflow = true
+    try {
+      resolvePackageJson('@deepseek-ai/dsh-workflow-ptc')
+      resolvePackageJson('@deepseek-ai/dsh-tool-workflow')
+    } catch {
+      workflow = false
+    }
+    return { workflow, compactionSchema }
+  } catch (error) {
+    logger?.warn?.(`mode-studio: could not detect DSH capabilities, assuming legacy layout: ${String(error)}`)
+    return { ...LEGACY_CAPABILITIES }
+  }
+}
+
 /**
  * Read the deployment's compaction-basic configuration as plain data.
  *
@@ -39,16 +101,17 @@ const COMPACTION_FILE = path.join(DATA_DIR, 'compaction.json')
  * where Web hosts mount compaction-basic. Unknown keys are dropped to stay
  * valid for compaction-basic.
  * @param {object} ctx Plugin context on the Host tree.
+ * @param {{ compactionSchema: 'v1' | 'v2' }} capabilities Detected Host capabilities.
  * @returns {object | undefined} Settings to forward, or undefined when no
  *   compatible compaction configuration is available.
  */
-function hostCompactionConfig(ctx) {
+function hostCompactionConfig(ctx, capabilities) {
   try {
-    const direct = mirrorCompactionConfig(ctx.get('compaction')?.config)
+    const direct = mirrorCompactionConfig(ctx.get('compaction')?.config, capabilities.compactionSchema)
     if (direct !== undefined) return direct
     const entries = ctx.get('loader')?.entries()
     if (entries === undefined) return undefined
-    return presetCompactionConfig(entries, [ctx.agentPresets.defaultId, 'standard'])
+    return presetCompactionConfig(entries, [ctx.agentPresets.defaultId, 'standard'], capabilities.compactionSchema)
   } catch (error) {
     ctx.logger?.warn?.(`mode-studio: could not read compaction settings: ${String(error)}`)
     return undefined
@@ -176,6 +239,7 @@ async function writeCompactionStore(config) {
 export async function apply(ctx) {
   const logger = ctx.logger
   const platform = process.platform
+  const capabilities = await detectCapabilities(ctx, logger)
   /** @type {{ id: string, name: string, description: string, instructions: string, tools: string[], createdAt: string, updatedAt: string, order: number }[]} */
   let modes = []
   let loadError = null
@@ -191,6 +255,11 @@ export async function apply(ctx) {
   const registrationErrors = new Map()
   /** @type {Map<object, { dispose: () => void, presetId: string }>} */
   const agentRestrictions = new Map()
+  /**
+   * Per-engine summary wrappers installed on custom-mode compaction services.
+   * @type {Map<object, { originalSummarize: Function, ownDescriptor: PropertyDescriptor | undefined, wrapper: Function, presetId: string }>}
+   */
+  const engineBindings = new Map()
   let disposed = false
   let mutationQueue = Promise.resolve()
   let defaultRepairTask
@@ -240,21 +309,26 @@ export async function apply(ctx) {
 
   function effectiveCompaction() {
     if (compactionOverride !== null) return structuredClone(compactionOverride)
-    return hostCompactionConfig(ctx)
+    return hostCompactionConfig(ctx, capabilities)
   }
 
   function compactionSnapshot() {
-    const effective = resolveEffectiveCompaction(compactionOverride, hostCompactionConfig(ctx))
+    const effective = resolveEffectiveCompaction(
+      compactionOverride,
+      hostCompactionConfig(ctx, capabilities),
+      capabilities.compactionSchema,
+    )
     return {
       source: effective.source,
       hasOverride: compactionOverride !== null,
+      schema: capabilities.compactionSchema,
       config: effective.config,
       ...(compactionLoadWarning === null ? {} : { loadWarning: compactionLoadWarning }),
     }
   }
 
   function hostTools() {
-    const managed = new Set(getManagedToolNames(platform))
+    const managed = new Set(getManagedToolNames(platform, capabilities))
     let allTools
     try {
       allTools = ctx.tools.getAll()
@@ -277,7 +351,7 @@ export async function apply(ctx) {
   }
 
   function knownToolNames() {
-    return new Set([...getManagedToolNames(platform), ...hostTools().map(tool => tool.name)])
+    return new Set([...getManagedToolNames(platform, capabilities), ...hostTools().map(tool => tool.name)])
   }
 
   function normalizeDraft(raw, known) {
@@ -323,6 +397,7 @@ export async function apply(ctx) {
       platform,
       order: mode.order,
       compaction: effectiveCompaction(),
+      capabilities,
     })
     const dispose = await ctx.agentPresets.register(def)
     const snapshot = { ...mode, tools: [...mode.tools] }
@@ -515,10 +590,14 @@ export async function apply(ctx) {
     return {
       version: STORE_VERSION,
       platform,
+      features: {
+        workflow: capabilities.workflow,
+        compactionSchema: capabilities.compactionSchema,
+      },
       modes: modesOut,
       compaction: compactionSnapshot(),
-      catalog: getCatalog(platform),
-      defaultTools: getDefaultTools(platform),
+      catalog: getCatalog(platform, capabilities),
+      defaultTools: getDefaultTools(platform, capabilities),
       hostTools: hostTools(),
       ...(loadError === null ? {} : { loadError }),
       ...(loadWarnings.length === 0 ? {} : { loadWarnings }),
@@ -532,7 +611,7 @@ export async function apply(ctx) {
     const registration = registrations.get(presetId)
     if (registration === undefined) return
     const selected = new Set(registration.mode.tools)
-    const managed = new Set(getManagedToolNames(platform))
+    const managed = new Set(getManagedToolNames(platform, capabilities))
     const denied = new Set([...managed].filter(name => !selected.has(name)))
     let visibleNow = []
     try {
@@ -571,6 +650,73 @@ export async function apply(ctx) {
     applyAgentRestriction(agent)
   }
 
+  function currentFallbackRoutes() {
+    if (compactionOverride === null || !Array.isArray(compactionOverride.summaryFallbacks)) return []
+    return compactionOverride.summaryFallbacks.map(route => ({ provider: route.provider, model: route.model }))
+  }
+
+  function bindEngineFallback(engine, presetId) {
+    if (engine === null || typeof engine !== 'object' || typeof engine.summarize !== 'function') return
+    if (engineBindings.has(engine) || engine.summarize.__modeStudioSummaryFallback) return
+    const originalSummarize = engine.summarize
+    const ownDescriptor = Object.getOwnPropertyDescriptor(engine, 'summarize')
+    // Snapshot the configured routes so an already-running session keeps the
+    // fallback chain it was composed with, matching how official compaction
+    // settings are bound to a registered preset version.
+    const routes = currentFallbackRoutes()
+    const wrapper = createSummaryFallbackWrapper(originalSummarize, () => routes, {
+      onFallbackSuccess({ fallback, primaryError }) {
+        const reason = primaryError instanceof Error ? primaryError.message : String(primaryError)
+        logger?.info?.(`mode-studio: summary fallback ${fallback.provider}/${fallback.model} succeeded for ${presetId}: ${reason}`)
+      },
+    })
+    engine.summarize = wrapper
+    engineBindings.set(engine, { originalSummarize, ownDescriptor, wrapper, presetId })
+  }
+
+  function restoreEngineFallback(engine) {
+    const binding = engineBindings.get(engine)
+    if (binding === undefined) return
+    engineBindings.delete(engine)
+    try {
+      if (engine.summarize !== binding.wrapper) return
+      if (binding.ownDescriptor === undefined) delete engine.summarize
+      else Object.defineProperty(engine, 'summarize', binding.ownDescriptor)
+    } catch (error) {
+      logger.warn(`mode-studio: could not restore compaction summarizer: ${String(error)}`)
+    }
+  }
+
+  function bindEngineForAgent(agent, seen) {
+    try {
+      const presetId = ctx.agentPresets.composedPreset(agent.ctx)
+      if (!presetId || !registrations.has(presetId)) return
+      if (typeof ctx.agentPresets.serviceFor !== 'function') return
+      const engine = ctx.agentPresets.serviceFor(agent, 'compaction')
+      if (engine === null || typeof engine !== 'object') return
+      seen?.add(engine)
+      bindEngineFallback(engine, presetId)
+    } catch (error) {
+      logger.warn(`mode-studio: could not inspect a custom mode's compaction engine: ${String(error)}`)
+    }
+  }
+
+  function scanCompactionEngines() {
+    if (disposed) return
+    const seen = new Set()
+    for (const agent of ctx.agents.list()) bindEngineForAgent(agent, seen)
+    for (const engine of [...engineBindings.keys()]) {
+      if (!seen.has(engine)) restoreEngineFallback(engine)
+    }
+  }
+
+  function scheduleEngineScan() {
+    if (disposed) return
+    queueMicrotask(() => {
+      if (!disposed) scanCompactionEngines()
+    })
+  }
+
   // The plugin's own cleanup must also remove registrations installed on
   // agent contexts, which do not unload when this plugin unloads.
   ctx.effect(() => async () => {
@@ -579,6 +725,7 @@ export async function apply(ctx) {
       clearTimeout(defaultCheckTimer)
       defaultCheckTimer = undefined
     }
+    for (const engine of [...engineBindings.keys()]) restoreEngineFallback(engine)
     for (const agent of [...agentRestrictions.keys()]) clearAgentRestriction(agent)
     for (const registration of [...registrations.values()]) {
       try {
@@ -610,7 +757,12 @@ export async function apply(ctx) {
     if (typeof parsed !== 'object' || parsed === null || parsed.version !== COMPACTION_STORE_VERSION || !('config' in parsed)) {
       throw new Error(`Expected a version ${COMPACTION_STORE_VERSION} compaction settings file.`)
     }
-    compactionOverride = parsed.config === null ? null : normalizeCompactionConfig(parsed.config)
+    compactionOverride = parsed.config === null
+      ? null
+      : normalizeCompactionConfig(
+        migrateCompactionConfig(parsed.config, capabilities.compactionSchema),
+        capabilities.compactionSchema,
+      )
   } catch (error) {
     if (error?.code !== 'ENOENT') {
       compactionLoadWarning = error instanceof Error ? error.message : String(error)
@@ -635,14 +787,21 @@ export async function apply(ctx) {
   // agent-preset/selected rather than another agent/created event.
   ctx.on('agent/created', ({ agent }) => {
     applyAgentRestriction(agent)
+    bindEngineForAgent(agent)
+    scheduleEngineScan()
   })
   ctx.on('agent-preset/selected', (_sessionId, agentPreset) => {
     for (const agent of ctx.agents.list()) {
-      if (ctx.agentPresets.composedPreset(agent.ctx) === agentPreset) reapplyAgentRestriction(agent)
+      if (ctx.agentPresets.composedPreset(agent.ctx) === agentPreset) {
+        reapplyAgentRestriction(agent)
+        bindEngineForAgent(agent)
+      }
     }
+    scheduleEngineScan()
   })
   ctx.on('agent/disposed', ({ agent }) => {
     clearAgentRestriction(agent)
+    scheduleEngineScan()
   })
   ctx.on('plugin-manager/changed', () => {
     scheduleDefaultCheck(1000)
@@ -652,7 +811,11 @@ export async function apply(ctx) {
   })
 
   // Cover Agents that were already alive when this Host plugin (re)loaded.
-  for (const agent of ctx.agents.list()) applyAgentRestriction(agent)
+  for (const agent of ctx.agents.list()) {
+    applyAgentRestriction(agent)
+    bindEngineForAgent(agent)
+  }
+  scheduleEngineScan()
   // Also recover a stale saved default left by an earlier external deletion,
   // after the current activation/HMR transaction has finished.
   scheduleDefaultCheck(1000)
@@ -754,7 +917,7 @@ export async function apply(ctx) {
     if (action === 'save-compaction') {
       let normalized
       try {
-        normalized = normalizeCompactionConfig(body.config)
+        normalized = normalizeCompactionConfig(body.config, capabilities.compactionSchema)
       } catch (error) {
         if (error instanceof CompactionConfigError) {
           throw new StudioError('invalid_compaction', error.message, 400, error.field || undefined)

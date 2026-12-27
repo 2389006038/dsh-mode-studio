@@ -143,6 +143,40 @@ test('compaction follows the host configuration when provided', () => {
   assert.equal('config' in plainRow, false)
 })
 
+test('generated compaction rows forward official settings and strip plugin fallbacks', () => {
+  const definition = buildPresetDefinition({
+    id: 'ms-compact-fallback-a1b2', name: 'Fallback', tools: [],
+  }, {
+    platform: 'win32',
+    compaction: {
+      thresholdRatio: 0.7,
+      summarizationProvider: 'primary-provider',
+      summarizationModel: 'primary-model',
+      summaryFallbacks: [{ provider: 'backup-provider', model: 'backup-model' }],
+    },
+  })
+  const row = definition.plugins
+    .find(item => item.id === 'compaction')
+    .config.find(item => item.id === 'compaction-basic')
+  assert.deepEqual(row.config, {
+    thresholdRatio: 0.7,
+    summarizationProvider: 'primary-provider',
+    summarizationModel: 'primary-model',
+  })
+  assert.equal('summaryFallbacks' in row.config, false)
+
+  const fallbackOnly = buildPresetDefinition({
+    id: 'ms-compact-fallback-only-a1b2', name: 'Fallback only', tools: [],
+  }, {
+    platform: 'win32',
+    compaction: { summaryFallbacks: [{ provider: 'backup-provider', model: 'backup-model' }] },
+  })
+  const fallbackOnlyRow = fallbackOnly.plugins
+    .find(item => item.id === 'compaction')
+    .config.find(item => item.id === 'compaction-basic')
+  assert.equal('config' in fallbackOnlyRow, false)
+})
+
 test('compaction settings are mirrored from a loaded preset declaration', () => {
   const entries = [
     {
@@ -227,4 +261,144 @@ test('saved mode data is valid version 1 storage and maps to presets', () => {
     assert.equal(Array.isArray(definition.plugins), true)
     assert.equal(JSON.parse(JSON.stringify(definition)).id, mode.id)
   }
+})
+
+test('catalog without workflow hides only the removed 0.4 tool', () => {
+  const capabilities = { workflow: false, compactionSchema: 'v2' }
+  for (const platform of ['win32', 'linux']) {
+    const tools = getManagedToolNames(platform, capabilities)
+    assert.equal(tools.length, 33)
+    assert.equal(tools.includes('workflow'), false)
+    assert.equal(tools.includes('subagent'), true)
+    assert.equal(tools.includes('subagent_fork'), true)
+    assert.deepEqual(getDefaultTools(platform, capabilities), getDefaultTools(platform))
+    const delegation = getCatalog(platform, capabilities).find(group => group.id === 'delegation')
+    assert.equal(delegation.tools.includes('workflow'), false)
+    assert.equal(delegation.tools.includes('subagent'), true)
+  }
+  assert.equal(getCatalog('win32', { workflow: true }).flatMap(group => group.tools).includes('workflow'), true)
+})
+
+test('0.4 delegation group omits workflow packages and isolation', () => {
+  const definition = buildPresetDefinition({
+    id: 'ms-delegation-a1b2', name: 'Delegation', tools: ['subagent', 'interrupt_agent', 'list_subagent_models', 'workflow'],
+  }, { platform: 'win32', capabilities: { workflow: false, compactionSchema: 'v2' } })
+  const delegation = definition.plugins.find(row => row.id === 'delegation')
+  assert.equal(delegation.group, true)
+  assert.equal('isolate' in delegation, false)
+  assert.deepEqual(names(delegation.config), ['tool-subagent-control', 'tool-subagent', 'tool-subagent-fork'])
+  assert.deepEqual(delegation.config.find(row => row.id === 'tool-subagent-control').config, { interrupt: true })
+  assert.deepEqual(delegation.config.find(row => row.id === 'tool-subagent').config, {
+    provider: 'spawn', toolName: 'subagent', modelSelection: true, modelDiscovery: true,
+  })
+  assert.deepEqual(delegation.config.find(row => row.id === 'tool-subagent-fork').config, {
+    provider: 'fork', toolName: 'subagent_fork',
+  })
+  const serialized = JSON.stringify(definition)
+  assert.equal(serialized.includes('workflow'), false)
+
+  const workflowOnly = buildPresetDefinition({
+    id: 'ms-only-a1b2', name: 'Only', tools: ['workflow'],
+  }, { platform: 'win32', capabilities: { workflow: false, compactionSchema: 'v2' } })
+  assert.equal(workflowOnly.plugins.some(row => row.id === 'delegation'), false)
+  assert.equal(JSON.stringify(workflowOnly).includes('workflow'), false)
+})
+
+test('v2 compaction settings forward new fields and drop v1-only keys', () => {
+  const host = {
+    thresholdRatio: 0.85,
+    headroomTokens: 16384,
+    retainTail: true,
+    retainRatio: 0.2,
+    quoteRatio: 0.1,
+    quoteTokens: 2048,
+    quoteBeforeSummary: true,
+    includeFailedToolCalls: true,
+    minSummaryTokens: 4096,
+    maxSummaryOmissions: 2,
+    summaryToolResultLimits: { thresholdChars: 4096, headChars: 1024, tailChars: 512 },
+    maxPressureFailures: 2,
+    maxOverflowRetries: 0,
+    compactionRetries: 2,
+    summaryFallbacks: [{ provider: 'backup', model: 'model' }],
+    modelPolicies: [{ provider: 'p', model: 'm', quoteRatio: 0.05 }],
+    auto: false,
+  }
+  const definition = buildPresetDefinition({
+    id: 'ms-compact-v2-a1b2', name: 'Compact v2', tools: [],
+  }, { platform: 'win32', compaction: host, capabilities: { workflow: true, compactionSchema: 'v2' } })
+  const row = definition.plugins
+    .find(item => item.id === 'compaction')
+    .config.find(item => item.id === 'compaction-basic')
+  assert.deepEqual(row.config, {
+    thresholdRatio: 0.85,
+    headroomTokens: 16384,
+    retainTail: true,
+    retainRatio: 0.2,
+    quoteRatio: 0.1,
+    quoteTokens: 2048,
+    quoteBeforeSummary: true,
+    includeFailedToolCalls: true,
+    minSummaryTokens: 4096,
+    maxSummaryOmissions: 2,
+    summaryToolResultLimits: { thresholdChars: 4096, headChars: 1024, tailChars: 512 },
+    maxPressureFailures: 2,
+    maxOverflowRetries: 0,
+    modelPolicies: [{ provider: 'p', model: 'm', quoteRatio: 0.05 }],
+    auto: false,
+  })
+  assert.notEqual(row.config.summaryToolResultLimits, host.summaryToolResultLimits)
+  assert.equal('compactionRetries' in row.config, false)
+  assert.equal('summaryFallbacks' in row.config, false)
+})
+
+test('mirrored host compaction settings follow the schema generation', () => {
+  const raw = {
+    thresholdRatio: 0.85,
+    retainTail: false,
+    quoteRatio: 0.1,
+    quoteTokens: 2048,
+    summaryToolResultLimits: { thresholdChars: 4096 },
+    compactionRetries: 2,
+    unknownKey: 'dropped',
+  }
+  assert.deepEqual(mirrorCompactionConfig(raw, 'v2'), {
+    thresholdRatio: 0.85,
+    retainTail: false,
+    quoteRatio: 0.1,
+    quoteTokens: 2048,
+    summaryToolResultLimits: { thresholdChars: 4096 },
+  })
+  assert.deepEqual(mirrorCompactionConfig(raw, 'v1'), {
+    thresholdRatio: 0.85,
+    compactionRetries: 2,
+  })
+
+  const entries = [{
+    options: {
+      name: '@deepseek-ai/dsh-agent-preset',
+      config: {
+        id: 'standard',
+        plugins: [{
+          id: 'compaction',
+          name: 'cordis:group',
+          group: true,
+          config: [
+            { id: 'compaction-basic', name: '@deepseek-ai/dsh-compaction-basic', config: raw },
+          ],
+        }],
+      },
+    },
+  }]
+  assert.deepEqual(presetCompactionConfig(entries, ['standard'], 'v2'), {
+    thresholdRatio: 0.85,
+    retainTail: false,
+    quoteRatio: 0.1,
+    quoteTokens: 2048,
+    summaryToolResultLimits: { thresholdChars: 4096 },
+  })
+  assert.deepEqual(presetCompactionConfig(entries, ['standard'], 'v1'), {
+    thresholdRatio: 0.85,
+    compactionRetries: 2,
+  })
 })

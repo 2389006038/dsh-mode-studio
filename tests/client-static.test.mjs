@@ -69,6 +69,31 @@ test('client module registers the bundle config slot and both locale dictionarie
     assert.equal(zhKeys.includes(key), true, 'missing zh key ' + key)
   }
   assert.equal(expected.length, 2 * 11 + 2 * getManagedToolNames('win32').length)
+  for (const key of [
+    'compactionThresholdHintV2',
+    'compactionMinSummaryTokensLabel',
+    'compactionRetainTailLabel',
+    'compactionQuoteRatioLabel',
+    'compactionPreviewSummaryCap',
+    'compactionPreviewNoPressureV2',
+    'compactionPreviewSummaryTooSmall',
+    'compactionMaxPressureFailuresLabel',
+    'compactionLimitThresholdLabel',
+    'compactionErrToolLimitsFit',
+    'compactionPoliciesHintV2',
+  ]) {
+    assert.equal(zhKeys.includes(key), true, 'missing zh v2 key ' + key)
+    assert.equal(enKeys.includes(key), true, 'missing en v2 key ' + key)
+  }
+  const usedKeys = [...source.matchAll(/\bt\(\s*'([^']+)'/g)]
+    .map(match => match[1])
+    .filter(key => !key.endsWith('.') && !key.endsWith('-'))
+  for (const key of usedKeys) {
+    assert.equal(zhKeys.includes(key), true, 'referenced zh key missing from dictionary: ' + key)
+    assert.equal(enKeys.includes(key), true, 'referenced en key missing from dictionary: ' + key)
+  }
+  assert.match(source, /schema: 'v2'/)
+  assert.match(source, /retainTail/)
   assert.deepEqual(definition.factory(() => ReactStub).inject, ['slots', 'locale'])
 })
 

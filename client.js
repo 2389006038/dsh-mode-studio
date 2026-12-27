@@ -127,6 +127,32 @@ window.__ModuleLoader__.load({
       compactionProviderPlaceholder: '留空则沿用对话模型',
       compactionModelLabel: '摘要模型（summarizationModel）',
       compactionModelPlaceholder: '留空则沿用对话模型',
+      compactionFallbackShort: '摘要备用',
+      compactionFallbackNone: '未配置',
+      compactionSectionFallback: '摘要备用模型链',
+      compactionSectionFallbackDesc: '主摘要模型失败且请求未被取消时，按顺序在本次摘要调用内改用备用模型；上层压缩事务仍只看到一次摘要调用。留空表示不启用。',
+      compactionFallbackTitle: '备用模型 {index}',
+      compactionFallbackProviderPlaceholder: '备用提供方（留空省略）',
+      compactionFallbackModelPlaceholder: '备用模型（留空省略）',
+      compactionFallbackHint: '最多 2 个备用模型。提供方与模型必须成对填写，不能与主摘要模型或彼此重复；取消请求时不会切换。',
+      compactionErrFallbackPair: '备用模型的提供方与模型必须同时填写或同时留空。',
+      compactionErrFallbackDuplicate: '备用模型不能与主摘要模型或彼此重复。',
+      compactionSectionPreview: '触发点预览',
+      compactionSectionPreviewDesc: '输入上下文窗口与请求输出预留，按官方公式预览消息预算、触发点和保留原文。仅作计算，不会保存。',
+      compactionPreviewWindowLabel: '上下文窗口（tokens）',
+      compactionPreviewReserveLabel: '请求输出预留（tokens）',
+      compactionPreviewMessageBudget: '消息预算',
+      compactionPreviewRatioLimit: '比例上限',
+      compactionPreviewPressureLimit: '余量上限',
+      compactionPreviewThreshold: '触发点',
+      compactionPreviewRetain: '保留原文',
+      compactionPreviewBoundByRatio: '触发点由阈值比例决定',
+      compactionPreviewBoundByHeadroom: '触发点由额外余量决定',
+      compactionPreviewInvalidWindow: '请输入正整数上下文窗口。',
+      compactionPreviewInvalidReserve: '请求输出预留必须是非负整数。',
+      compactionPreviewNoBudget: '输出预留占满了上下文窗口，没有消息预算。',
+      compactionPreviewNoPressure: '扣除额外余量后没有压力预算，请降低余量或输出预留。',
+      compactionPreviewRetainTooLarge: '保留原文不小于触发点，该路由会拒绝此策略。',
       compactionSectionRetries: '重试与恢复',
       compactionCompactionRetriesLabel: '额外压缩重试次数（compactionRetries）',
       compactionCompactionRetriesHint: '非负整数，默认 1。首次压缩后压力仍高于阈值时的额外尝试次数。',
@@ -153,6 +179,48 @@ window.__ModuleLoader__.load({
       compactionErrPoliciesJson: '按模型覆盖策略必须是有效的 JSON。',
       compactionErrPoliciesArray: '按模型覆盖策略必须是 JSON 数组。',
       'error.invalid_compaction': '压缩设置无效：{message}',
+      compactionThresholdHintV2: '取值 (0, 1]，默认 0.9。触发 token = min(上下文窗口 × 比例, 窗口 − 额外余量)；0.4 的压力预算不再扣除输出预留。',
+      compactionHeadroomHintV2: '非负整数 token，默认 32768。直接从上下文窗口扣除的压力余量；与输出预留无关。',
+      compactionMaxTokensHintV2: '正整数 token。未设置时跟随额外余量，两者都未设置时默认 65536。限制每次摘要请求的输出长度（包含推理 token）。',
+      compactionMinSummaryTokensLabel: '摘要最小输出（minSummaryTokens）',
+      compactionMinSummaryTokensHint: '正整数，默认 min(16384, maxTokens)。未配置专用摘要模型时，触发点之后必须仍能容纳这么多摘要输出 token。',
+      compactionMinSummaryTokensErr: '摘要最小输出必须是不超过摘要输出上限的正整数。',
+      compactionSectionRetentionDescV2: '0.4 支持两种近期上下文策略：开启 retainTail 时逐字保留对话尾部；关闭时使用引用模式，以 quote 参数限制摘要中的近期对话。',
+      compactionRetainTailLabel: '逐字保留对话尾部（retainTail）',
+      compactionRetainTailHint: '默认关闭。开启后使用 retainRatio / retainTokens 逐字保留近期消息；关闭时改用下方引用模式。',
+      compactionRetainRatioHintV2: '取值 (0, 1]，默认 0.16。仅在开启 retainTail 时生效，并且必须小于触发阈值比例；按（窗口 − 输出预留）计算。',
+      compactionRetainTokensHintV2: '非负整数。仅在开启 retainTail 时生效；运行时的保留 token 必须小于触发点。',
+      compactionQuoteRatioLabel: '引用比例上限（quoteRatio）',
+      compactionQuoteRatioHint: '取值 (0, 1]，默认 0.16。未开启 retainTail 时，引用上限取 quoteTokens 与 floor(窗口 × 比例) 的较小值。',
+      compactionQuoteTokensLabel: '引用 token 上限（quoteTokens）',
+      compactionQuoteTokensHint: '非负整数，默认 32768。限制压缩检查点中引用近期对话的绝对长度。',
+      compactionQuoteBeforeSummaryLabel: '先引用近期对话再生成摘要（quoteBeforeSummary）',
+      compactionQuoteBeforeSummaryHint: '默认关闭。开启后先把受上限保护的近期对话放入摘要输入，再生成摘要。',
+      compactionIncludeFailedToolCallsLabel: '在近期引用中包含失败的工具调用（includeFailedToolCalls）',
+      compactionIncludeFailedToolCallsHint: '默认关闭。开启后失败的工具调用也会进入近期对话引用与摘要输入。',
+      compactionQuoteModeValue: '引用模式（上限 {tokens} tokens，比例 {ratio}）',
+      compactionSectionPreviewDescV2: '输入上下文窗口与请求输出预留，按 0.4 公式预览：压力预算只扣除额外余量；关闭 retainTail 时显示引用上限，开启时显示逐字保留；未配置专用摘要模型时还会检查摘要输出容量。仅作计算，不会保存。',
+      compactionPreviewQuote: '近期引用上限',
+      compactionPreviewSummaryCap: '摘要输出容量',
+      compactionPreviewNoPressureV2: '扣除额外余量后没有压力预算，请降低额外余量。',
+      compactionPreviewSummaryTooSmall: '未配置专用摘要模型时，触发点之后可用的摘要输出容量小于 minSummaryTokens，该路由会拒绝此策略。',
+      compactionMaxPressureFailuresLabel: '压力失败上限（maxPressureFailures）',
+      compactionMaxPressureFailuresHint: '正整数，默认 3。连续压力压缩失败达到上限后停止自动重试。',
+      compactionMaxPressureFailuresErr: '压力失败上限必须是正整数。',
+      compactionMaxSummaryOmissionsLabel: '摘要省略上限（maxSummaryOmissions）',
+      compactionMaxSummaryOmissionsHint: '非负整数，默认 3。限制摘要中可省略内容段落的数量。',
+      compactionMaxSummaryOmissionsErr: '摘要省略上限必须是非负整数。',
+      compactionLimitThresholdLabel: '工具结果裁剪阈值字符数（summaryToolResultLimits.thresholdChars）',
+      compactionLimitThresholdHint: '正整数，默认 2048。同时必须满足 headChars + 39（裁剪标记）+ tailChars 不超过该值。',
+      compactionLimitHeadLabel: '裁剪保留头部字符数（headChars）',
+      compactionLimitHeadHint: '非负整数，默认 1536。',
+      compactionLimitTailLabel: '裁剪保留尾部字符数（tailChars）',
+      compactionLimitTailHint: '非负整数，默认 448。',
+      compactionErrQuoteRatio: '引用比例必须是 (0, 1] 之间的数字。',
+      compactionErrQuoteTokens: '引用 token 上限必须是非负整数。',
+      compactionErrToolLimits: 'summaryToolResultLimits 的各字段必须是符合要求的整数。',
+      compactionErrToolLimitsFit: 'headChars + 39（裁剪标记）+ tailChars 不能超过 thresholdChars。',
+      compactionPoliciesHintV2: '支持字段：provider、model、thresholdRatio、headroomTokens、retainTail、retainRatio / retainTokens、quoteRatio、quoteTokens、quoteBeforeSummary、includeFailedToolCalls、maxTokens、minSummaryTokens、maxSummaryOmissions、summaryToolResultLimits、maxPressureFailures、summarizationProvider / summarizationModel、maxOverflowRetries。provider 与 model 必填且组合不能重复。',
       'group.files.title': '文件',
       'group.files.desc': '读取、创建、编辑和批量修改工作区文件。',
       'group.search.title': '搜索',
@@ -368,6 +436,32 @@ window.__ModuleLoader__.load({
       compactionProviderPlaceholder: 'Leave empty to follow the conversation model',
       compactionModelLabel: 'Summarization model (summarizationModel)',
       compactionModelPlaceholder: 'Leave empty to follow the conversation model',
+      compactionFallbackShort: 'Summary fallbacks',
+      compactionFallbackNone: 'Not configured',
+      compactionSectionFallback: 'Summary fallback chain',
+      compactionSectionFallbackDesc: 'If the primary summarization model fails and the request was not cancelled, try these backup routes in order inside the same summarization call; the outer compaction transaction still sees one call. Leave empty to disable.',
+      compactionFallbackTitle: 'Fallback model {index}',
+      compactionFallbackProviderPlaceholder: 'Fallback provider (leave empty to omit)',
+      compactionFallbackModelPlaceholder: 'Fallback model (leave empty to omit)',
+      compactionFallbackHint: 'Up to 2 fallback models. Provider and model must be filled in together, must not duplicate the primary summarization model or each other, and are not used after cancellation.',
+      compactionErrFallbackPair: 'A fallback provider and model must both be filled in or both be left empty.',
+      compactionErrFallbackDuplicate: 'Fallback models must not duplicate the primary summarization model or each other.',
+      compactionSectionPreview: 'Trigger preview',
+      compactionSectionPreviewDesc: 'Enter a context window and request output reservation to preview the message budget, trigger point, and verbatim retention with the official formula. This is local-only and is not saved.',
+      compactionPreviewWindowLabel: 'Context window (tokens)',
+      compactionPreviewReserveLabel: 'Request output reservation (tokens)',
+      compactionPreviewMessageBudget: 'Message budget',
+      compactionPreviewRatioLimit: 'Ratio limit',
+      compactionPreviewPressureLimit: 'Headroom limit',
+      compactionPreviewThreshold: 'Trigger point',
+      compactionPreviewRetain: 'Verbatim retention',
+      compactionPreviewBoundByRatio: 'Trigger is limited by the threshold ratio',
+      compactionPreviewBoundByHeadroom: 'Trigger is limited by the extra headroom',
+      compactionPreviewInvalidWindow: 'Enter a positive integer context window.',
+      compactionPreviewInvalidReserve: 'Request output reservation must be a non-negative integer.',
+      compactionPreviewNoBudget: 'The output reservation fills the context window, leaving no message budget.',
+      compactionPreviewNoPressure: 'No pressure budget remains after headroom; lower the headroom or output reservation.',
+      compactionPreviewRetainTooLarge: 'Verbatim retention is not below the trigger point; the route would reject this policy.',
       compactionSectionRetries: 'Retries and recovery',
       compactionCompactionRetriesLabel: 'Extra compaction retries (compactionRetries)',
       compactionCompactionRetriesHint: 'Non-negative integer; defaults to 1. Extra attempts when pressure remains above threshold after the first compaction.',
@@ -394,6 +488,48 @@ window.__ModuleLoader__.load({
       compactionErrPoliciesJson: 'Per-model overrides must be valid JSON.',
       compactionErrPoliciesArray: 'Per-model overrides must be a JSON array.',
       'error.invalid_compaction': 'Compaction settings are invalid: {message}',
+      compactionThresholdHintV2: 'Between 0 (exclusive) and 1 (inclusive); defaults to 0.9. Threshold tokens = min(window × ratio, window − headroomTokens); DSH 0.4 pressure no longer subtracts the output reservation.',
+      compactionHeadroomHintV2: 'Non-negative integer tokens; defaults to 32768. Pressure headroom subtracted directly from the context window, independent of the output reservation.',
+      compactionMaxTokensHintV2: 'Positive integer tokens. Follows headroomTokens when unset, or defaults to 65536 when neither is set. Caps each summarization request output, including provider-counted reasoning tokens.',
+      compactionMinSummaryTokensLabel: 'Minimum summary output (minSummaryTokens)',
+      compactionMinSummaryTokensHint: 'Positive integer; defaults to min(16384, maxTokens). Without a dedicated summarization model, enough output room must remain beyond the trigger point for this many tokens.',
+      compactionMinSummaryTokensErr: 'Minimum summary output must be a positive integer no greater than the summary output cap.',
+      compactionSectionRetentionDescV2: 'DSH 0.4 offers two recent-context strategies: with retainTail on, keep the conversation tail verbatim; with it off, quote mode caps recent dialogue with the quote settings.',
+      compactionRetainTailLabel: 'Keep conversation tail verbatim (retainTail)',
+      compactionRetainTailHint: 'Off by default. When on, retainRatio / retainTokens keep recent messages verbatim; when off, the quote mode below applies.',
+      compactionRetainRatioHintV2: 'Between 0 (exclusive) and 1 (inclusive); defaults to 0.16. Used only when retainTail is on and must be less than the threshold ratio; scaled from window − output reservation.',
+      compactionRetainTokensHintV2: 'Non-negative integer. Used only when retainTail is on; at runtime it must stay below the trigger point.',
+      compactionQuoteRatioLabel: 'Quote window fraction (quoteRatio)',
+      compactionQuoteRatioHint: 'Between 0 (exclusive) and 1 (inclusive); defaults to 0.16. With retainTail off, the quote cap is the smaller of quoteTokens and floor(window × ratio).',
+      compactionQuoteTokensLabel: 'Quote token cap (quoteTokens)',
+      compactionQuoteTokensHint: 'Non-negative integer; defaults to 32768. Caps the absolute recent dialogue quoted in a compaction checkpoint.',
+      compactionQuoteBeforeSummaryLabel: 'Quote recent dialogue before summarizing (quoteBeforeSummary)',
+      compactionQuoteBeforeSummaryHint: 'Off by default. When on, the capped recent dialogue is included in the summary input before summarizing.',
+      compactionIncludeFailedToolCallsLabel: 'Include failed tool calls in recent quotes (includeFailedToolCalls)',
+      compactionIncludeFailedToolCallsHint: 'Off by default. When on, failed tool calls are also included in the recent dialogue quote and summary input.',
+      compactionQuoteModeValue: 'Quote mode (cap {tokens} tokens, ratio {ratio})',
+      compactionSectionPreviewDescV2: 'Enter a context window and request output reservation to preview the DSH 0.4 formula: pressure subtracts only headroom; with retainTail off the quote cap is shown, with it on verbatim retention is shown; without a dedicated summarization model summary output capacity is checked too. This is local-only and is not saved.',
+      compactionPreviewQuote: 'Recent quote cap',
+      compactionPreviewSummaryCap: 'Summary output capacity',
+      compactionPreviewNoPressureV2: 'No pressure budget remains after headroom; lower the headroom.',
+      compactionPreviewSummaryTooSmall: 'Without a dedicated summarization model, the summary output capacity beyond the trigger point is below minSummaryTokens; the route would reject this policy.',
+      compactionMaxPressureFailuresLabel: 'Pressure failure limit (maxPressureFailures)',
+      compactionMaxPressureFailuresHint: 'Positive integer; defaults to 3. Automatic retries stop after this many consecutive pressure compaction failures.',
+      compactionMaxPressureFailuresErr: 'The pressure failure limit must be a positive integer.',
+      compactionMaxSummaryOmissionsLabel: 'Summary omission limit (maxSummaryOmissions)',
+      compactionMaxSummaryOmissionsHint: 'Non-negative integer; defaults to 3. Caps how many content spans the summary may omit.',
+      compactionMaxSummaryOmissionsErr: 'The summary omission limit must be a non-negative integer.',
+      compactionLimitThresholdLabel: 'Tool result prune threshold chars (summaryToolResultLimits.thresholdChars)',
+      compactionLimitThresholdHint: 'Positive integer; defaults to 2048. headChars + 39 (prune marker) + tailChars must not exceed this value.',
+      compactionLimitHeadLabel: 'Prune kept head chars (headChars)',
+      compactionLimitHeadHint: 'Non-negative integer; defaults to 1536.',
+      compactionLimitTailLabel: 'Prune kept tail chars (tailChars)',
+      compactionLimitTailHint: 'Non-negative integer; defaults to 448.',
+      compactionErrQuoteRatio: 'The quote ratio must be a number in (0, 1].',
+      compactionErrQuoteTokens: 'The quote token cap must be a non-negative integer.',
+      compactionErrToolLimits: 'summaryToolResultLimits fields must be integers of the required kind.',
+      compactionErrToolLimitsFit: 'headChars + 39 (prune marker) + tailChars must not exceed thresholdChars.',
+      compactionPoliciesHintV2: 'Supported fields: provider, model, thresholdRatio, headroomTokens, retainTail, retainRatio / retainTokens, quoteRatio, quoteTokens, quoteBeforeSummary, includeFailedToolCalls, maxTokens, minSummaryTokens, maxSummaryOmissions, summaryToolResultLimits, maxPressureFailures, summarizationProvider / summarizationModel, maxOverflowRetries. provider and model are required and each pair must be unique.',
       'group.files.title': 'Files',
       'group.files.desc': 'Read, create, edit, and patch workspace files.',
       'group.search.title': 'Search',
@@ -600,6 +736,11 @@ window.__ModuleLoader__.load({
       '.dms-metric { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 4px; min-width: 0; overflow-wrap: anywhere; }',
       '.dms-metric-label { font-size: 12px; }',
       '.dms-metric-value { color: var(--dsw-alias-label-primary); font-weight: 550; font-variant-numeric: tabular-nums; }',
+      '.dms-preview { margin-top: 10px; padding: 10px 12px; border: 1px dashed var(--dsw-alias-border-l1); border-radius: 9px; background: var(--dsw-alias-bg-layer-1); min-width: 0; }',
+      '.dms-preview .dms-metrics { margin-top: 0; }',
+      '.dms-preview .dms-notice { margin-top: 8px; }',
+      '.dms-fallback-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }',
+      '.dms-preview-note { margin: 8px 0 0; color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 1.45; }',
       '.dms-form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; min-width: 0; }',
       '.dms-field-wide { grid-column: 1 / -1; }',
       '.dms-checkrow { display: inline-flex; align-items: flex-start; gap: 8px; cursor: pointer; }',
@@ -976,15 +1117,137 @@ window.__ModuleLoader__.load({
       return Number.isFinite(number) ? number : NaN
     }
 
+    function compactionPreview(values) {
+      const isV2 = values.schema === 'v2'
+      const windowText = String(values.previewWindow ?? '').trim()
+      const reserveText = String(values.previewReserve ?? '').trim()
+      const windowValue = formNumber(windowText)
+      const reserveValue = reserveText === '' ? 0 : formNumber(reserveText)
+      if (windowText === '' || !Number.isInteger(windowValue) || windowValue <= 0) {
+        return windowText === '' ? null : { kind: 'invalid', field: 'window' }
+      }
+      if (!Number.isInteger(reserveValue) || reserveValue < 0) {
+        return { kind: 'invalid', field: 'reserve' }
+      }
+      const threshold = formNumber(values.thresholdRatio)
+      const headroom = formNumber(values.headroomTokens)
+      if (!Number.isFinite(threshold) || threshold <= 0 || threshold > 1 || !Number.isInteger(headroom) || headroom < 0) {
+        return null
+      }
+
+      if (isV2) {
+        const retainTail = values.retainTail === true
+        let retainRatioValue
+        let retainTokensValue
+        let quoteRatioValue
+        let quoteTokensValue
+        if (retainTail) {
+          if (values.retentionMode === 'ratio') {
+            retainRatioValue = formNumber(values.retainRatio)
+            if (!Number.isFinite(retainRatioValue) || retainRatioValue <= 0 || retainRatioValue > 1) return null
+          } else {
+            retainTokensValue = formNumber(values.retainTokens)
+            if (!Number.isInteger(retainTokensValue) || retainTokensValue < 0) return null
+          }
+        } else {
+          quoteRatioValue = formNumber(values.quoteRatio)
+          quoteTokensValue = formNumber(values.quoteTokens)
+          if (!Number.isFinite(quoteRatioValue) || quoteRatioValue <= 0 || quoteRatioValue > 1) return null
+          if (!Number.isInteger(quoteTokensValue) || quoteTokensValue < 0) return null
+        }
+        const messageBudget = windowValue - reserveValue
+        const pressureBudget = windowValue - headroom
+        const ratioLimit = Math.floor(windowValue * threshold)
+        const base = {
+          kind: 'result',
+          schema: 'v2',
+          contextWindow: windowValue,
+          reserved: reserveValue,
+          messageBudget,
+          pressureBudget,
+          ratioLimit,
+        }
+        if (pressureBudget <= 0) return { ...base, error: 'pressure_budget' }
+        const boundBy = windowValue * threshold <= pressureBudget ? 'ratio' : 'headroom'
+        const trigger = Math.floor(Math.min(windowValue * threshold, pressureBudget))
+        let summaryCap
+        if (values.hasDedicatedSummary !== true) {
+          const maxOutputValue = formNumber(values.maxTokens)
+          const minSummaryValue = formNumber(values.minSummaryTokens)
+          if (!Number.isInteger(maxOutputValue) || maxOutputValue <= 0) return null
+          if (!Number.isInteger(minSummaryValue) || minSummaryValue <= 0) return null
+          const room = windowValue - trigger
+          summaryCap = Math.min(maxOutputValue, Math.floor(room - Math.min(32768, room / 4)))
+        }
+        const resultBase = { ...base, trigger, boundBy, ...(summaryCap === undefined ? {} : { summaryCap }) }
+        if (summaryCap !== undefined && summaryCap < formNumber(values.minSummaryTokens)) {
+          return { ...resultBase, error: 'summary_budget' }
+        }
+        if (retainTail) {
+          let retain
+          if (values.retentionMode === 'ratio') {
+            if (messageBudget <= 0) return { ...resultBase, error: 'message_budget' }
+            retain = Math.floor(messageBudget * retainRatioValue)
+          } else {
+            retain = retainTokensValue
+          }
+          if (retain >= trigger) return { ...resultBase, retain, error: 'retain_not_below_threshold' }
+          return { ...resultBase, retain, error: null }
+        }
+        const quote = Math.min(quoteTokensValue, Math.floor(windowValue * quoteRatioValue))
+        return { ...resultBase, retain: 0, quote, error: null }
+      }
+
+      let retainRatioValue
+      let retainTokensValue
+      if (values.retentionMode === 'ratio') {
+        retainRatioValue = formNumber(values.retainRatio)
+        if (!Number.isFinite(retainRatioValue) || retainRatioValue <= 0 || retainRatioValue > 1) return null
+      } else {
+        retainTokensValue = formNumber(values.retainTokens)
+        if (!Number.isInteger(retainTokensValue) || retainTokensValue < 0) return null
+      }
+      const messageBudget = windowValue - reserveValue
+      const pressureBudget = messageBudget - headroom
+      const ratioLimit = Math.floor(windowValue * threshold)
+      const base = {
+        kind: 'result',
+        contextWindow: windowValue,
+        reserved: reserveValue,
+        messageBudget,
+        pressureBudget,
+        ratioLimit,
+      }
+      if (messageBudget <= 0) return { ...base, error: 'message_budget' }
+      if (pressureBudget <= 0) return { ...base, error: 'pressure_budget' }
+      const boundBy = windowValue * threshold <= pressureBudget ? 'ratio' : 'headroom'
+      const trigger = Math.floor(Math.min(windowValue * threshold, pressureBudget))
+      const retain = values.retentionMode === 'ratio'
+        ? Math.floor(messageBudget * retainRatioValue)
+        : retainTokensValue
+      if (retain >= trigger) return { ...base, trigger, retain, boundBy, error: 'retain_not_below_threshold' }
+      return { ...base, trigger, retain, boundBy, error: null }
+    }
+
     function CompactionCard({ compaction, t, onOpen, disabled }) {
       const config = compaction.config
+      const isV2 = compaction.schema === 'v2'
       const source = t('compactionSource.' + compaction.source)
-      const retention = config.retainTokens !== undefined
-        ? t('compactionRetainTokensValue', { value: config.retainTokens })
-        : t('compactionRetainRatioValue', { value: config.retainRatio })
+      let retention
+      if (isV2 && config.retainTail !== true) {
+        retention = t('compactionQuoteModeValue', { tokens: config.quoteTokens, ratio: config.quoteRatio })
+      } else {
+        retention = config.retainTokens !== undefined
+          ? t('compactionRetainTokensValue', { value: config.retainTokens })
+          : t('compactionRetainRatioValue', { value: config.retainRatio })
+      }
       const summaryModel = config.summarizationProvider && config.summarizationModel
         ? config.summarizationProvider + ' / ' + config.summarizationModel
         : t('compactionInheritModel')
+      const fallbacks = Array.isArray(config.summaryFallbacks) ? config.summaryFallbacks : []
+      const fallbackText = fallbacks.length > 0
+        ? fallbacks.map(item => item.provider + ' / ' + item.model).join(' → ')
+        : t('compactionFallbackNone')
       return h('section', { className: 'dms-card dms-compaction-card', 'aria-labelledby': 'dms-compaction-title' },
         h('div', { className: 'dms-card-head' },
           h('div', { className: 'dms-compaction-heading' },
@@ -1018,6 +1281,10 @@ window.__ModuleLoader__.load({
             h('span', { className: 'dms-metric-label' }, t('compactionSummaryModelShort')),
             h('span', { className: 'dms-metric-value' }, summaryModel),
           ),
+          h('span', { className: 'dms-metric' },
+            h('span', { className: 'dms-metric-label' }, t('compactionFallbackShort')),
+            h('span', { className: 'dms-metric-value' }, fallbackText),
+          ),
         ),
         compaction.loadWarning
           ? h(Notice, { kind: 'warn', text: t('compactionLoadWarning', { message: compaction.loadWarning }) })
@@ -1028,7 +1295,7 @@ window.__ModuleLoader__.load({
       )
     }
 
-    function CompactionNumberField({ id, label, hint, value, onChange, min, max, step, disabled }) {
+    function CompactionNumberField({ id, label, hint, value, onChange, min, max, step, disabled, placeholder }) {
       return h('div', { className: 'dms-field' },
         h('label', { className: 'dms-label', htmlFor: id }, label),
         h('input', {
@@ -1042,15 +1309,27 @@ window.__ModuleLoader__.load({
           step,
           inputMode: 'decimal',
           autoComplete: 'off',
+          placeholder,
           disabled,
         }),
-        h('p', { className: 'dms-hint' }, hint),
+        hint ? h('p', { className: 'dms-hint' }, hint) : null,
       )
     }
 
     function CompactionEditor({ compaction, t, onCancel, onSaved }) {
       const initial = compaction.config
+      const schema = compaction.schema === 'v2' ? 'v2' : 'v1'
+      const isV2 = schema === 'v2'
       const initialRetentionMode = initial.retainTokens !== undefined ? 'tokens' : 'ratio'
+      const initialFallbacks = Array.isArray(initial.summaryFallbacks) ? initial.summaryFallbacks : []
+      const initialLimits = initial.summaryToolResultLimits && typeof initial.summaryToolResultLimits === 'object'
+        ? initial.summaryToolResultLimits
+        : {}
+      const initialMinSummaryTokens = initial.minSummaryTokens ?? Math.min(16384, Number(initial.maxTokens) || 16384)
+      const fallbackRows = index => ({
+        provider: typeof initialFallbacks[index]?.provider === 'string' ? initialFallbacks[index].provider : '',
+        model: typeof initialFallbacks[index]?.model === 'string' ? initialFallbacks[index].model : '',
+      })
       const [autoEnabled, setAutoEnabled] = useState(initial.auto !== false)
       const [thresholdRatio, setThresholdRatio] = useState(String(initial.thresholdRatio))
       const [headroomTokens, setHeadroomTokens] = useState(String(initial.headroomTokens))
@@ -1058,10 +1337,24 @@ window.__ModuleLoader__.load({
       const [retentionMode, setRetentionMode] = useState(initialRetentionMode)
       const [retainRatio, setRetainRatio] = useState(String(initial.retainRatio ?? 0.16))
       const [retainTokens, setRetainTokens] = useState(initial.retainTokens === undefined ? '' : String(initial.retainTokens))
-      const [compactionRetries, setCompactionRetries] = useState(String(initial.compactionRetries))
+      const [compactionRetries, setCompactionRetries] = useState(String(initial.compactionRetries ?? ''))
       const [maxOverflowRetries, setMaxOverflowRetries] = useState(String(initial.maxOverflowRetries))
+      const [retainTail, setRetainTail] = useState(initial.retainTail === true)
+      const [quoteRatio, setQuoteRatio] = useState(String(initial.quoteRatio ?? 0.16))
+      const [quoteTokens, setQuoteTokens] = useState(String(initial.quoteTokens ?? 32768))
+      const [quoteBeforeSummary, setQuoteBeforeSummary] = useState(initial.quoteBeforeSummary === true)
+      const [includeFailedToolCalls, setIncludeFailedToolCalls] = useState(initial.includeFailedToolCalls === true)
+      const [minSummaryTokens, setMinSummaryTokens] = useState(String(initialMinSummaryTokens))
+      const [maxSummaryOmissions, setMaxSummaryOmissions] = useState(String(initial.maxSummaryOmissions ?? 3))
+      const [maxPressureFailures, setMaxPressureFailures] = useState(String(initial.maxPressureFailures ?? 3))
+      const [limitThresholdChars, setLimitThresholdChars] = useState(String(initialLimits.thresholdChars ?? 2048))
+      const [limitHeadChars, setLimitHeadChars] = useState(String(initialLimits.headChars ?? 1536))
+      const [limitTailChars, setLimitTailChars] = useState(String(initialLimits.tailChars ?? 448))
       const [provider, setProvider] = useState(initial.summarizationProvider || '')
       const [model, setModel] = useState(initial.summarizationModel || '')
+      const [fallbacks, setFallbacks] = useState([fallbackRows(0), fallbackRows(1)])
+      const [previewWindow, setPreviewWindow] = useState('')
+      const [previewReserve, setPreviewReserve] = useState('')
       const [policiesText, setPoliciesText] = useState(JSON.stringify(initial.modelPolicies || [], null, 2))
       const [saving, setSaving] = useState(false)
       const [error, setError] = useState(null)
@@ -1070,14 +1363,33 @@ window.__ModuleLoader__.load({
       const headroomId = ids + '-headroom'
       const maxTokensId = ids + '-max-tokens'
       const autoId = ids + '-auto'
+      const minSummaryTokensId = ids + '-min-summary'
       const retentionModeId = ids + '-retention-mode'
       const retainRatioId = ids + '-retain-ratio'
       const retainTokensId = ids + '-retain-tokens'
+      const retainTailId = ids + '-retain-tail'
+      const quoteRatioId = ids + '-quote-ratio'
+      const quoteTokensId = ids + '-quote-tokens'
+      const quoteBeforeSummaryId = ids + '-quote-before-summary'
+      const includeFailedToolCallsId = ids + '-failed-tool-calls'
       const compactionRetriesId = ids + '-compaction-retries'
       const maxOverflowRetriesId = ids + '-overflow-retries'
+      const maxPressureFailuresId = ids + '-pressure-failures'
+      const maxSummaryOmissionsId = ids + '-summary-omissions'
+      const limitThresholdId = ids + '-limit-threshold'
+      const limitHeadId = ids + '-limit-head'
+      const limitTailId = ids + '-limit-tail'
       const providerId = ids + '-provider'
       const modelId = ids + '-model'
       const policiesId = ids + '-policies'
+      const previewWindowId = ids + '-preview-window'
+      const previewReserveId = ids + '-preview-reserve'
+
+      function updateFallback(index, field, value) {
+        setFallbacks(rows => rows.map((row, rowIndex) => (
+          rowIndex === index ? { ...row, [field]: value } : row
+        )))
+      }
 
       const baselineSnapshot = JSON.stringify([
         initial.auto !== false,
@@ -1087,10 +1399,23 @@ window.__ModuleLoader__.load({
         initialRetentionMode,
         String(initial.retainRatio ?? 0.16),
         initial.retainTokens === undefined ? '' : String(initial.retainTokens),
-        String(initial.compactionRetries),
+        String(initial.compactionRetries ?? ''),
         String(initial.maxOverflowRetries),
+        initial.retainTail === true,
+        String(initial.quoteRatio ?? 0.16),
+        String(initial.quoteTokens ?? 32768),
+        initial.quoteBeforeSummary === true,
+        initial.includeFailedToolCalls === true,
+        String(initialMinSummaryTokens),
+        String(initial.maxSummaryOmissions ?? 3),
+        String(initial.maxPressureFailures ?? 3),
+        String(initialLimits.thresholdChars ?? 2048),
+        String(initialLimits.headChars ?? 1536),
+        String(initialLimits.tailChars ?? 448),
         initial.summarizationProvider || '',
         initial.summarizationModel || '',
+        fallbackRows(0),
+        fallbackRows(1),
         JSON.stringify(initial.modelPolicies || [], null, 2),
       ])
       const currentSnapshot = JSON.stringify([
@@ -1103,8 +1428,20 @@ window.__ModuleLoader__.load({
         retainTokens,
         compactionRetries,
         maxOverflowRetries,
+        retainTail,
+        quoteRatio,
+        quoteTokens,
+        quoteBeforeSummary,
+        includeFailedToolCalls,
+        minSummaryTokens,
+        maxSummaryOmissions,
+        maxPressureFailures,
+        limitThresholdChars,
+        limitHeadChars,
+        limitTailChars,
         provider,
         model,
+        fallbacks,
         policiesText,
       ])
 
@@ -1138,38 +1475,113 @@ window.__ModuleLoader__.load({
         }
         let ratioValue
         let tokensValue
-        if (retentionMode === 'ratio') {
-          ratioValue = formNumber(retainRatio)
-          if (!Number.isFinite(ratioValue) || ratioValue <= 0 || ratioValue > 1) {
-            fail('compactionErrRetainRatio', 'retainRatio')
-            return
-          }
-          if (ratioValue >= threshold) {
-            fail('compactionErrRetainLessThanThreshold', 'retainRatio')
-            return
+        let quoteRatioValue
+        let quoteTokensValue
+        let minSummaryOutput
+        let summaryOmissions
+        let pressureFailures
+        let limitThreshold
+        let limitHead
+        let limitTail
+        let retries
+        if (!isV2 || retainTail) {
+          if (retentionMode === 'ratio') {
+            ratioValue = formNumber(retainRatio)
+            if (!Number.isFinite(ratioValue) || ratioValue <= 0 || ratioValue > 1) {
+              fail('compactionErrRetainRatio', 'retainRatio')
+              return
+            }
+            if (ratioValue >= threshold) {
+              fail('compactionErrRetainLessThanThreshold', 'retainRatio')
+              return
+            }
+          } else {
+            tokensValue = formNumber(retainTokens)
+            if (!Number.isInteger(tokensValue) || tokensValue < 0) {
+              fail('compactionErrRetainTokens', 'retainTokens')
+              return
+            }
           }
         } else {
-          tokensValue = formNumber(retainTokens)
-          if (!Number.isInteger(tokensValue) || tokensValue < 0) {
-            fail('compactionErrRetainTokens', 'retainTokens')
+          quoteRatioValue = formNumber(quoteRatio)
+          if (!Number.isFinite(quoteRatioValue) || quoteRatioValue <= 0 || quoteRatioValue > 1) {
+            fail('compactionErrQuoteRatio', 'quoteRatio')
+            return
+          }
+          quoteTokensValue = formNumber(quoteTokens)
+          if (!Number.isInteger(quoteTokensValue) || quoteTokensValue < 0) {
+            fail('compactionErrQuoteTokens', 'quoteTokens')
             return
           }
         }
-        const retries = formNumber(compactionRetries)
-        if (!Number.isInteger(retries) || retries < 0) {
-          fail('compactionErrRetries', 'compactionRetries')
-          return
+        if (!isV2) {
+          retries = formNumber(compactionRetries)
+          if (!Number.isInteger(retries) || retries < 0) {
+            fail('compactionErrRetries', 'compactionRetries')
+            return
+          }
         }
         const overflowRetries = formNumber(maxOverflowRetries)
         if (!Number.isInteger(overflowRetries) || overflowRetries < 0) {
           fail('compactionErrRetries', 'maxOverflowRetries')
           return
         }
+        if (isV2) {
+          minSummaryOutput = formNumber(minSummaryTokens)
+          if (!Number.isInteger(minSummaryOutput) || minSummaryOutput <= 0 || minSummaryOutput > maxOutput) {
+            fail('compactionMinSummaryTokensErr', 'minSummaryTokens')
+            return
+          }
+          summaryOmissions = formNumber(maxSummaryOmissions)
+          if (!Number.isInteger(summaryOmissions) || summaryOmissions < 0) {
+            fail('compactionMaxSummaryOmissionsErr', 'maxSummaryOmissions')
+            return
+          }
+          pressureFailures = formNumber(maxPressureFailures)
+          if (!Number.isInteger(pressureFailures) || pressureFailures <= 0) {
+            fail('compactionMaxPressureFailuresErr', 'maxPressureFailures')
+            return
+          }
+          limitThreshold = formNumber(limitThresholdChars)
+          limitHead = formNumber(limitHeadChars)
+          limitTail = formNumber(limitTailChars)
+          if (!Number.isInteger(limitThreshold) || limitThreshold <= 0
+            || !Number.isInteger(limitHead) || limitHead < 0
+            || !Number.isInteger(limitTail) || limitTail < 0) {
+            fail('compactionErrToolLimits', 'summaryToolResultLimits')
+            return
+          }
+          if (limitHead + 39 + limitTail > limitThreshold) {
+            fail('compactionErrToolLimitsFit', 'summaryToolResultLimits')
+            return
+          }
+        }
         const providerText = provider.trim()
         const modelText = model.trim()
         if ((providerText === '') !== (modelText === '')) {
           fail('compactionErrPair', 'summarizationProvider')
           return
+        }
+        const fallbackRoutes = []
+        const seenSummaryRoutes = new Set()
+        if (providerText !== '' && modelText !== '') {
+          seenSummaryRoutes.add(providerText + '\u0000' + modelText)
+        }
+        for (let index = 0; index < fallbacks.length; index += 1) {
+          const fallbackProvider = fallbacks[index].provider.trim()
+          const fallbackModel = fallbacks[index].model.trim()
+          if ((fallbackProvider === '') !== (fallbackModel === '')) {
+            fail('compactionErrFallbackPair', `summaryFallbacks[${index}].provider`)
+            return
+          }
+          if (fallbackProvider === '') continue
+          const routeKey = fallbackProvider + '\u0000' + fallbackModel
+          if (seenSummaryRoutes.has(routeKey)) {
+            fail('compactionErrFallbackDuplicate', `summaryFallbacks[${index}].provider`)
+            return
+          }
+          seenSummaryRoutes.add(routeKey)
+          fallbackRoutes.push({ provider: fallbackProvider, model: fallbackModel })
         }
         let modelPolicies
         const policiesRaw = policiesText.trim()
@@ -1183,18 +1595,41 @@ window.__ModuleLoader__.load({
           fail('compactionErrPoliciesArray', 'modelPolicies')
           return
         }
-        const config = {
-          thresholdRatio: threshold,
-          headroomTokens: headroom,
-          maxTokens: maxOutput,
-          ...(retentionMode === 'ratio' ? { retainRatio: ratioValue } : { retainTokens: tokensValue }),
-          summarizationProvider: providerText,
-          summarizationModel: modelText,
-          compactionRetries: retries,
-          maxOverflowRetries: overflowRetries,
-          modelPolicies,
-          auto: autoEnabled,
-        }
+        const config = isV2
+          ? {
+            thresholdRatio: threshold,
+            headroomTokens: headroom,
+            maxTokens: maxOutput,
+            retainTail,
+            ...(retainTail
+              ? (retentionMode === 'ratio' ? { retainRatio: ratioValue } : { retainTokens: tokensValue })
+              : { quoteRatio: quoteRatioValue, quoteTokens: quoteTokensValue }),
+            quoteBeforeSummary,
+            includeFailedToolCalls,
+            summarizationProvider: providerText,
+            summarizationModel: modelText,
+            summaryFallbacks: fallbackRoutes,
+            minSummaryTokens: minSummaryOutput,
+            maxSummaryOmissions: summaryOmissions,
+            summaryToolResultLimits: { thresholdChars: limitThreshold, headChars: limitHead, tailChars: limitTail },
+            maxPressureFailures: pressureFailures,
+            maxOverflowRetries: overflowRetries,
+            modelPolicies,
+            auto: autoEnabled,
+          }
+          : {
+            thresholdRatio: threshold,
+            headroomTokens: headroom,
+            maxTokens: maxOutput,
+            ...(retentionMode === 'ratio' ? { retainRatio: ratioValue } : { retainTokens: tokensValue }),
+            summarizationProvider: providerText,
+            summarizationModel: modelText,
+            summaryFallbacks: fallbackRoutes,
+            compactionRetries: retries,
+            maxOverflowRetries: overflowRetries,
+            modelPolicies,
+            auto: autoEnabled,
+          }
         setSaving(true)
         setError(null)
         try {
@@ -1221,6 +1656,27 @@ window.__ModuleLoader__.load({
           setSaving(false)
         }
       }
+
+      const preview = compactionPreview({
+        schema,
+        previewWindow,
+        previewReserve,
+        thresholdRatio,
+        headroomTokens,
+        retentionMode,
+        retainRatio,
+        retainTokens,
+        retainTail,
+        quoteRatio,
+        quoteTokens,
+        maxTokens,
+        minSummaryTokens,
+        hasDedicatedSummary: provider.trim() !== '' && model.trim() !== '',
+      })
+      const previewMetric = (label, value) => h('span', { className: 'dms-metric' },
+        h('span', { className: 'dms-metric-label' }, label),
+        h('span', { className: 'dms-metric-value' }, String(value)),
+      )
 
       return h('div', { className: 'dms-stack' },
         h('style', null, CSS),
@@ -1260,7 +1716,7 @@ window.__ModuleLoader__.load({
                 h(CompactionNumberField, {
                   id: thresholdId,
                   label: t('compactionThresholdLabel'),
-                  hint: t('compactionThresholdHint'),
+                  hint: t(isV2 ? 'compactionThresholdHintV2' : 'compactionThresholdHint'),
                   value: thresholdRatio,
                   onChange: setThresholdRatio,
                   min: '0',
@@ -1271,7 +1727,7 @@ window.__ModuleLoader__.load({
                 h(CompactionNumberField, {
                   id: headroomId,
                   label: t('compactionHeadroomLabel'),
-                  hint: t('compactionHeadroomHint'),
+                  hint: t(isV2 ? 'compactionHeadroomHintV2' : 'compactionHeadroomHint'),
                   value: headroomTokens,
                   onChange: setHeadroomTokens,
                   min: '0',
@@ -1281,22 +1737,48 @@ window.__ModuleLoader__.load({
                 h(CompactionNumberField, {
                   id: maxTokensId,
                   label: t('compactionMaxTokensLabel'),
-                  hint: t('compactionMaxTokensHint'),
+                  hint: t(isV2 ? 'compactionMaxTokensHintV2' : 'compactionMaxTokensHint'),
                   value: maxTokens,
                   onChange: setMaxTokens,
                   min: '1',
                   step: '1',
                   disabled: saving,
                 }),
+                isV2 ? h(CompactionNumberField, {
+                  id: minSummaryTokensId,
+                  label: t('compactionMinSummaryTokensLabel'),
+                  hint: t('compactionMinSummaryTokensHint'),
+                  value: minSummaryTokens,
+                  onChange: setMinSummaryTokens,
+                  min: '1',
+                  step: '1',
+                  disabled: saving,
+                }) : null,
               ),
             ),
             h('fieldset', { className: 'dms-group' },
               h('legend', { className: 'dms-group-legend' },
                 h('span', { className: 'dms-group-title' }, t('compactionSectionRetention')),
-                h('span', { className: 'dms-group-desc' }, t('compactionSectionRetentionDesc')),
+                h('span', { className: 'dms-group-desc' }, t(isV2 ? 'compactionSectionRetentionDescV2' : 'compactionSectionRetentionDesc')),
               ),
               h('div', { className: 'dms-form-grid' },
-                h('div', { className: 'dms-field' },
+                isV2 ? h('div', { className: 'dms-field dms-field-wide' },
+                  h('label', { className: 'dms-checkrow', htmlFor: retainTailId },
+                    h('input', {
+                      id: retainTailId,
+                      type: 'checkbox',
+                      className: 'dms-checkbox',
+                      checked: retainTail,
+                      onChange: event => setRetainTail(event.target.checked),
+                      disabled: saving,
+                    }),
+                    h('span', { className: 'dms-checkcopy' },
+                      h('span', { className: 'dms-label' }, t('compactionRetainTailLabel')),
+                      h('span', { className: 'dms-hint' }, t('compactionRetainTailHint')),
+                    ),
+                  ),
+                ) : null,
+                (!isV2 || retainTail) ? h('div', { className: 'dms-field' },
                   h('label', { className: 'dms-label', htmlFor: retentionModeId }, t('compactionRetainModeLabel')),
                   h('select', {
                     id: retentionModeId,
@@ -1308,30 +1790,149 @@ window.__ModuleLoader__.load({
                     h('option', { value: 'ratio' }, t('compactionRetainModeRatio')),
                     h('option', { value: 'tokens' }, t('compactionRetainModeTokens')),
                   ),
-                ),
-                retentionMode === 'ratio'
-                  ? h(CompactionNumberField, {
-                    id: retainRatioId,
-                    label: t('compactionRetainRatioLabel'),
-                    hint: t('compactionRetainRatioHint'),
-                    value: retainRatio,
-                    onChange: setRetainRatio,
-                    min: '0',
-                    max: '1',
-                    step: '0.01',
-                    disabled: saving,
-                  })
-                  : h(CompactionNumberField, {
-                    id: retainTokensId,
-                    label: t('compactionRetainTokensLabel'),
-                    hint: t('compactionRetainTokensHint'),
-                    value: retainTokens,
-                    onChange: setRetainTokens,
-                    min: '0',
-                    step: '1',
-                    disabled: saving,
-                  }),
+                ) : null,
+                (!isV2 || retainTail)
+                  ? (retentionMode === 'ratio'
+                    ? h(CompactionNumberField, {
+                      id: retainRatioId,
+                      label: t('compactionRetainRatioLabel'),
+                      hint: t(isV2 ? 'compactionRetainRatioHintV2' : 'compactionRetainRatioHint'),
+                      value: retainRatio,
+                      onChange: setRetainRatio,
+                      min: '0',
+                      max: '1',
+                      step: '0.01',
+                      disabled: saving,
+                    })
+                    : h(CompactionNumberField, {
+                      id: retainTokensId,
+                      label: t('compactionRetainTokensLabel'),
+                      hint: t(isV2 ? 'compactionRetainTokensHintV2' : 'compactionRetainTokensHint'),
+                      value: retainTokens,
+                      onChange: setRetainTokens,
+                      min: '0',
+                      step: '1',
+                      disabled: saving,
+                    }))
+                  : [
+                    h(CompactionNumberField, {
+                      id: quoteRatioId,
+                      key: 'quote-ratio',
+                      label: t('compactionQuoteRatioLabel'),
+                      hint: t('compactionQuoteRatioHint'),
+                      value: quoteRatio,
+                      onChange: setQuoteRatio,
+                      min: '0',
+                      max: '1',
+                      step: '0.01',
+                      disabled: saving,
+                    }),
+                    h(CompactionNumberField, {
+                      id: quoteTokensId,
+                      key: 'quote-tokens',
+                      label: t('compactionQuoteTokensLabel'),
+                      hint: t('compactionQuoteTokensHint'),
+                      value: quoteTokens,
+                      onChange: setQuoteTokens,
+                      min: '0',
+                      step: '1',
+                      disabled: saving,
+                    }),
+                  ],
+                isV2 ? h('div', { className: 'dms-field dms-field-wide' },
+                  h('label', { className: 'dms-checkrow', htmlFor: quoteBeforeSummaryId },
+                    h('input', {
+                      id: quoteBeforeSummaryId,
+                      type: 'checkbox',
+                      className: 'dms-checkbox',
+                      checked: quoteBeforeSummary,
+                      onChange: event => setQuoteBeforeSummary(event.target.checked),
+                      disabled: saving,
+                    }),
+                    h('span', { className: 'dms-checkcopy' },
+                      h('span', { className: 'dms-label' }, t('compactionQuoteBeforeSummaryLabel')),
+                      h('span', { className: 'dms-hint' }, t('compactionQuoteBeforeSummaryHint')),
+                    ),
+                  ),
+                ) : null,
+                isV2 ? h('div', { className: 'dms-field dms-field-wide' },
+                  h('label', { className: 'dms-checkrow', htmlFor: includeFailedToolCallsId },
+                    h('input', {
+                      id: includeFailedToolCallsId,
+                      type: 'checkbox',
+                      className: 'dms-checkbox',
+                      checked: includeFailedToolCalls,
+                      onChange: event => setIncludeFailedToolCalls(event.target.checked),
+                      disabled: saving,
+                    }),
+                    h('span', { className: 'dms-checkcopy' },
+                      h('span', { className: 'dms-label' }, t('compactionIncludeFailedToolCallsLabel')),
+                      h('span', { className: 'dms-hint' }, t('compactionIncludeFailedToolCallsHint')),
+                    ),
+                  ),
+                ) : null,
               ),
+            ),
+            h('fieldset', { className: 'dms-group' },
+              h('legend', { className: 'dms-group-legend' },
+                h('span', { className: 'dms-group-title' }, t('compactionSectionPreview')),
+                h('span', { className: 'dms-group-desc' }, t(isV2 ? 'compactionSectionPreviewDescV2' : 'compactionSectionPreviewDesc')),
+              ),
+              h('div', { className: 'dms-form-grid' },
+                h(CompactionNumberField, {
+                  id: previewWindowId,
+                  label: t('compactionPreviewWindowLabel'),
+                  value: previewWindow,
+                  onChange: setPreviewWindow,
+                  min: '1',
+                  step: '1',
+                  placeholder: '131072',
+                  disabled: saving,
+                }),
+                h(CompactionNumberField, {
+                  id: previewReserveId,
+                  label: t('compactionPreviewReserveLabel'),
+                  value: previewReserve,
+                  onChange: setPreviewReserve,
+                  min: '0',
+                  step: '1',
+                  placeholder: '16384',
+                  disabled: saving,
+                }),
+              ),
+              preview === null
+                ? null
+                : preview.kind === 'invalid'
+                  ? h('div', { className: 'dms-preview' },
+                    h(Notice, {
+                      kind: 'warn',
+                      text: t(preview.field === 'window' ? 'compactionPreviewInvalidWindow' : 'compactionPreviewInvalidReserve'),
+                    }),
+                  )
+                  : h('div', { className: 'dms-preview' },
+                    h('div', { className: 'dms-metrics' },
+                      previewMetric(t('compactionPreviewMessageBudget'), preview.messageBudget),
+                      previewMetric(t('compactionPreviewRatioLimit'), preview.ratioLimit),
+                      previewMetric(t('compactionPreviewPressureLimit'), preview.pressureBudget),
+                      preview.trigger === undefined ? null : previewMetric(t('compactionPreviewThreshold'), preview.trigger),
+                      preview.retain === undefined ? null : previewMetric(t('compactionPreviewRetain'), preview.retain),
+                      preview.quote === undefined ? null : previewMetric(t('compactionPreviewQuote'), preview.quote),
+                      typeof preview.summaryCap === 'number' ? previewMetric(t('compactionPreviewSummaryCap'), preview.summaryCap) : null,
+                    ),
+                    preview.error === 'message_budget'
+                      ? h(Notice, { kind: 'warn', text: t('compactionPreviewNoBudget') })
+                      : preview.error === 'pressure_budget'
+                        ? h(Notice, { kind: 'warn', text: t(isV2 ? 'compactionPreviewNoPressureV2' : 'compactionPreviewNoPressure') })
+                        : preview.error === 'retain_not_below_threshold'
+                          ? h(Notice, { kind: 'warn', text: t('compactionPreviewRetainTooLarge') })
+                          : preview.error === 'summary_budget'
+                            ? h(Notice, { kind: 'warn', text: t('compactionPreviewSummaryTooSmall') })
+                            : preview.boundBy
+                              ? h('p', { className: 'dms-preview-note' },
+                                t(preview.boundBy === 'ratio' ? 'compactionPreviewBoundByRatio' : 'compactionPreviewBoundByHeadroom'),
+                              )
+                              : null,
+                  ),
             ),
             h('fieldset', { className: 'dms-group' },
               h('legend', { className: 'dms-group-legend' },
@@ -1371,10 +1972,49 @@ window.__ModuleLoader__.load({
             ),
             h('fieldset', { className: 'dms-group' },
               h('legend', { className: 'dms-group-legend' },
+                h('span', { className: 'dms-group-title' }, t('compactionSectionFallback')),
+                h('span', { className: 'dms-group-desc' }, t('compactionSectionFallbackDesc')),
+              ),
+              h('div', { className: 'dms-form-grid' },
+                fallbacks.map((row, index) => h('div', { className: 'dms-field dms-field-wide', key: index },
+                  h('span', { className: 'dms-label' }, t('compactionFallbackTitle', { index: index + 1 })),
+                  h('div', { className: 'dms-fallback-row' },
+                    h('input', {
+                      id: `${ids}-fallback-${index}-provider`,
+                      className: 'dms-input',
+                      type: 'text',
+                      value: row.provider,
+                      onChange: event => updateFallback(index, 'provider', event.target.value),
+                      placeholder: t('compactionFallbackProviderPlaceholder'),
+                      'aria-label': t('compactionFallbackTitle', { index: index + 1 }) + ' ' + t('compactionProviderLabel'),
+                      autoComplete: 'off',
+                      spellCheck: false,
+                      disabled: saving,
+                    }),
+                    h('input', {
+                      id: `${ids}-fallback-${index}-model`,
+                      className: 'dms-input',
+                      type: 'text',
+                      value: row.model,
+                      onChange: event => updateFallback(index, 'model', event.target.value),
+                      placeholder: t('compactionFallbackModelPlaceholder'),
+                      'aria-label': t('compactionFallbackTitle', { index: index + 1 }) + ' ' + t('compactionModelLabel'),
+                      autoComplete: 'off',
+                      spellCheck: false,
+                      disabled: saving,
+                    }),
+                  ),
+                )),
+              ),
+              h('p', { className: 'dms-hint' }, t('compactionFallbackHint')),
+            ),
+            h('fieldset', { className: 'dms-group' },
+              h('legend', { className: 'dms-group-legend' },
                 h('span', { className: 'dms-group-title' }, t('compactionSectionRetries')),
               ),
               h('div', { className: 'dms-form-grid' },
-                h(CompactionNumberField, {
+                ...(isV2 ? [] : [h(CompactionNumberField, {
+                  key: 'compaction-retries',
                   id: compactionRetriesId,
                   label: t('compactionCompactionRetriesLabel'),
                   hint: t('compactionCompactionRetriesHint'),
@@ -1383,8 +2023,9 @@ window.__ModuleLoader__.load({
                   min: '0',
                   step: '1',
                   disabled: saving,
-                }),
+                })]),
                 h(CompactionNumberField, {
+                  key: 'overflow-retries',
                   id: maxOverflowRetriesId,
                   label: t('compactionMaxOverflowRetriesLabel'),
                   hint: t('compactionMaxOverflowRetriesHint'),
@@ -1394,6 +2035,63 @@ window.__ModuleLoader__.load({
                   step: '1',
                   disabled: saving,
                 }),
+                ...(isV2 ? [
+                  h(CompactionNumberField, {
+                    key: 'pressure-failures',
+                    id: maxPressureFailuresId,
+                    label: t('compactionMaxPressureFailuresLabel'),
+                    hint: t('compactionMaxPressureFailuresHint'),
+                    value: maxPressureFailures,
+                    onChange: setMaxPressureFailures,
+                    min: '1',
+                    step: '1',
+                    disabled: saving,
+                  }),
+                  h(CompactionNumberField, {
+                    key: 'summary-omissions',
+                    id: maxSummaryOmissionsId,
+                    label: t('compactionMaxSummaryOmissionsLabel'),
+                    hint: t('compactionMaxSummaryOmissionsHint'),
+                    value: maxSummaryOmissions,
+                    onChange: setMaxSummaryOmissions,
+                    min: '0',
+                    step: '1',
+                    disabled: saving,
+                  }),
+                  h(CompactionNumberField, {
+                    key: 'limit-threshold',
+                    id: limitThresholdId,
+                    label: t('compactionLimitThresholdLabel'),
+                    hint: t('compactionLimitThresholdHint'),
+                    value: limitThresholdChars,
+                    onChange: setLimitThresholdChars,
+                    min: '0',
+                    step: '1',
+                    disabled: saving,
+                  }),
+                  h(CompactionNumberField, {
+                    key: 'limit-head',
+                    id: limitHeadId,
+                    label: t('compactionLimitHeadLabel'),
+                    hint: t('compactionLimitHeadHint'),
+                    value: limitHeadChars,
+                    onChange: setLimitHeadChars,
+                    min: '0',
+                    step: '1',
+                    disabled: saving,
+                  }),
+                  h(CompactionNumberField, {
+                    key: 'limit-tail',
+                    id: limitTailId,
+                    label: t('compactionLimitTailLabel'),
+                    hint: t('compactionLimitTailHint'),
+                    value: limitTailChars,
+                    onChange: setLimitTailChars,
+                    min: '0',
+                    step: '1',
+                    disabled: saving,
+                  }),
+                ] : []),
               ),
             ),
             h('details', { className: 'dms-host-extras' },
@@ -1415,7 +2113,7 @@ window.__ModuleLoader__.load({
                     spellCheck: false,
                     disabled: saving,
                   }),
-                  h('p', { className: 'dms-hint' }, t('compactionPoliciesHint')),
+                  h('p', { className: 'dms-hint' }, t(isV2 ? 'compactionPoliciesHintV2' : 'compactionPoliciesHint')),
                 ),
               ),
             ),
